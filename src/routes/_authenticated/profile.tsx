@@ -216,6 +216,9 @@ function ProfileScreen() {
   });
 
   const name = (user?.user_metadata?.full_name as string | undefined) ?? user?.email ?? "Community member";
+  const phoneEmailMatch = /^p(\d+)@phone\.allmasafetyai\.online$/.exec(user?.email ?? "");
+  const displayName =
+    !user?.user_metadata?.full_name && phoneEmailMatch ? `+${phoneEmailMatch[1]}` : name;
   const initials = name.split(" ").map((p: string) => p[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
 
   return (
@@ -228,15 +231,15 @@ function ProfileScreen() {
         <div className="grid gap-6 lg:grid-cols-[320px_1fr] lg:items-start">
 
           {/* Left column: user card + stats */}
-          <div className="space-y-4">
+          <div className="min-w-0 space-y-4">
             {/* User card */}
             <div className="relative overflow-hidden rounded-[2rem] border border-border/60 bg-card/80 p-6 shadow-soft backdrop-blur-sm">
               <div className="absolute inset-0 hero-glow opacity-40 pointer-events-none" />
-              <div className="relative flex flex-col items-center gap-4 text-center">
+              <div className="relative flex min-w-0 flex-col items-center gap-4 text-center">
                 <MascotAvatar className="h-20 w-20" />
                 <div>
-                  <p className="font-display text-[19px] font-black tracking-[-0.02em]">{name}</p>
-                  <p className="mt-1 text-[12px] text-muted-foreground">{user?.email}</p>
+                  <p className="max-w-full break-all font-display text-[19px] font-black tracking-[-0.02em]">{displayName}</p>
+                  <p className="mt-1 max-w-full break-all text-[12px] text-muted-foreground">{user?.email}</p>
                   <span className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-background/50 px-3 py-1 text-[11px] font-semibold text-muted-foreground">
                     <UserRound className="h-3 w-3" /> Community member
                   </span>
@@ -275,7 +278,7 @@ function ProfileScreen() {
           </div>
 
           {/* Right column: navigation + actions */}
-          <div className="space-y-4">
+          <div className="min-w-0 space-y-4">
             {/* Quick links */}
             <div>
               <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground/60">Quick links</p>
