@@ -600,20 +600,42 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
     const vv = window.visualViewport;
     if (!vv) return;
     const root = document.documentElement;
+    let settleTimer: number | undefined;
     const update = () => {
+      const ae = document.activeElement as HTMLElement | null;
+      const editing =
+        !!ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA" || ae.isContentEditable);
       root.style.setProperty("--app-h", `${Math.round(vv.height)}px`);
+      if (editing) {
+        // While typing, iOS pans the visible screen up over the page. Follow
+        // the pan so the shell stays on the visible screen and the composer
+        // stays docked above the keyboard instead of jumping into the sky.
+        root.style.setProperty("--app-top", `${Math.round(vv.offsetTop)}px`);
+      } else {
+        // No keyboard: the shell belongs at the very top. Force any leftover
+        // pan back to zero so the layout can never stay displaced.
+        root.style.setProperty("--app-top", "0px");
+        if (window.scrollY > 0) window.scrollTo(0, 0);
+      }
+    };
+    const updateSettled = () => {
+      update();
+      window.clearTimeout(settleTimer);
+      settleTimer = window.setTimeout(update, 400);
     };
     update();
     vv.addEventListener("resize", update);
     vv.addEventListener("scroll", update);
-    window.addEventListener("focusin", update);
-    window.addEventListener("focusout", update);
+    window.addEventListener("focusin", updateSettled);
+    window.addEventListener("focusout", updateSettled);
     return () => {
       vv.removeEventListener("resize", update);
       vv.removeEventListener("scroll", update);
-      window.removeEventListener("focusin", update);
-      window.removeEventListener("focusout", update);
+      window.removeEventListener("focusin", updateSettled);
+      window.removeEventListener("focusout", updateSettled);
+      window.clearTimeout(settleTimer);
       root.style.removeProperty("--app-h");
+      root.style.removeProperty("--app-top");
     };
   }, [isChat]);
 
@@ -622,7 +644,7 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
       className={cn(
         "flex w-full min-w-0 overflow-x-hidden bg-background",
         isChat
-          ? "fixed inset-x-0 top-0 h-[var(--app-h,100dvh)] max-h-[var(--app-h,100dvh)] overflow-hidden [overflow:clip]"
+          ? "fixed inset-x-0 top-0 h-[var(--app-h,100dvh)] max-h-[var(--app-h,100dvh)] overflow-hidden [overflow:clip] [transform:translateY(var(--app-top,0px))]"
           : "relative min-h-[100dvh]",
       )}
     >
