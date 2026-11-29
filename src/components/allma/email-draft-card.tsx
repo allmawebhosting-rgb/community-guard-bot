@@ -164,7 +164,7 @@ export function EmailDraftCard({
 
   if (phase === "cancelled") {
     return (
-      <div className="chat-card w-full p-3.5 text-[13px] text-muted-foreground">
+      <div className="w-full text-[13px] text-muted-foreground">
         Email draft cancelled. Nothing was sent.
       </div>
     );
@@ -172,7 +172,7 @@ export function EmailDraftCard({
 
   const locked = phase === "sending" || phase === "sent";
   return (
-    <div className="chat-card w-full space-y-3 p-4">
+    <div className="w-full space-y-3.5">
       <div className="flex items-start gap-2">
         <Mail className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
         <div className="min-w-0">
@@ -196,7 +196,7 @@ export function EmailDraftCard({
           value={to}
           onChange={(e) => setTo(e.target.value)}
           disabled={locked}
-          placeholder="Type the recipient's email address"
+          placeholder="Recipient's email address"
           className={fieldClass}
         />
         {!to.trim() ? (
@@ -228,7 +228,7 @@ export function EmailDraftCard({
           value={body}
           onChange={setBody}
           disabled={locked}
-          minRows={8}
+          minRows={6}
           maxLength={8000}
         />
       </div>
