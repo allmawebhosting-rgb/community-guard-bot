@@ -598,7 +598,7 @@ const SosActivityContext = createContext<{
 /** Numbered first-aid steps + red flags — one premium card, no repeated prose. */
 function FirstAidCard({ aid, followUp }: { aid: FirstAid; followUp: string | null }) {
   return (
-    <div className="premium-aid-card">
+    <div className="w-full">
       <div className="premium-aid-head">
         <span className="premium-aid-badge">Do this now</span>
       </div>
@@ -1319,7 +1319,7 @@ function ToolCard({
       );
     }
     return (
-      <div className="chat-card p-3">
+      <div className="w-full">
         <Shimmer className="text-sm">{entry.busy}</Shimmer>
       </div>
     );
@@ -1370,7 +1370,7 @@ function ToolCard({
     const actions = Array.isArray(output.actions) ? output.actions : [];
 
     return (
-      <div className="chat-card p-4">
+      <div className="w-full">
         <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
           {title}
         </p>
@@ -1416,7 +1416,7 @@ function ToolCard({
     };
 
     return (
-      <div className="chat-card p-4">
+      <div className="w-full">
         <div className="mb-3 flex items-center gap-2">
           <FileText className="h-4 w-4 text-primary" />
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
@@ -1508,7 +1508,7 @@ function ToolCard({
     const baseTime = new Date(generatedAt.getTime() - events.length * 90000);
 
     return (
-      <div className="chat-card p-4">
+      <div className="w-full">
         <div className="mb-3 flex items-center gap-2">
           <Clock className="h-4 w-4 text-primary" />
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
@@ -1609,7 +1609,7 @@ function ToolCard({
       return <FacilityResults output={output as Record<string, unknown>} onSend={onSend} />;
     }
     return (
-      <div className="chat-card w-full space-y-3 p-4">
+      <div className="w-full space-y-3">
         <div>
           <p className="font-semibold text-foreground">Nearby help</p>
           <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
@@ -1649,7 +1649,7 @@ function ToolCard({
   // reach here — they return early above (FacilityResults / empty state) —
   // so there is deliberately no find_facilities branch in this fallback.
   return (
-    <div className="chat-card p-3.5">
+    <div className="w-full">
       <p className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
         <Icon className="h-3.5 w-3.5 text-primary" /> {entry.label}
       </p>
