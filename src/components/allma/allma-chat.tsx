@@ -896,6 +896,12 @@ function FacilityResults({ output }: { output: Record<string, unknown> }) {
     "Other";
   const types = Array.from(new Set(facilities.map(labelOf)));
   const shown = filter === "All" ? facilities : facilities.filter((f) => labelOf(f) === filter);
+  // A directory search can return many places (up to 8 per type). On a phone
+  // that is a long wall of big cards, so show the nearest few first and let
+  // the user expand. Switching filter resets the expansion.
+  const [showAll, setShowAll] = useState(false);
+  const VISIBLE_PLACES = 4;
+  const visible = showAll ? shown : shown.slice(0, VISIBLE_PLACES);
   // SOS lives once at the top of the assistant message — never inside place cards.
   return (
     <div className="w-full space-y-2.5" data-testid="safety-resource-list">
@@ -909,14 +915,14 @@ function FacilityResults({ output }: { output: Record<string, unknown> }) {
           {types.length > 1 ? (
             <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5">
               {["All", ...types].map((ty) => (
-                <button key={ty} type="button" onClick={() => setFilter(ty)} className={cn("shrink-0 rounded-full border px-3 py-1 text-[12.5px] font-semibold", filter === ty ? "border-chat-accent bg-chat-accent text-chat-accent-foreground" : "border-border bg-background text-foreground")}>
+                <button key={ty} type="button" onClick={() => { setFilter(ty); setShowAll(false); }} className={cn("shrink-0 rounded-full border px-3 py-1 text-[12.5px] font-semibold", filter === ty ? "border-chat-accent bg-chat-accent text-chat-accent-foreground" : "border-border bg-background text-foreground")}>
                   {ty}{ty !== "All" ? ` (${facilities.filter((f) => labelOf(f) === ty).length})` : ""}
                 </button>
               ))}
             </div>
           ) : null}
           <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
-            {shown.map((facility, index) => {
+            {visible.map((facility, index) => {
               const lat = Number(facility.lat ?? facility.latitude);
               const lng = Number(facility.lng ?? facility.longitude);
               const hasCoords = Number.isFinite(lat) && Number.isFinite(lng);
@@ -1006,6 +1012,16 @@ function FacilityResults({ output }: { output: Record<string, unknown> }) {
               );
             })}
           </div>
+          {shown.length > VISIBLE_PLACES ? (
+            <button
+              type="button"
+              onClick={() => setShowAll((v) => !v)}
+              aria-expanded={showAll}
+              className="w-full rounded-full border border-border bg-background px-4 py-2.5 text-[13px] font-semibold text-foreground transition hover:bg-muted"
+            >
+              {showAll ? "Show fewer places" : `Show all ${shown.length} places`}
+            </button>
+          ) : null}
         </>
       )}
     </div>
@@ -1602,6 +1618,9 @@ function ToolCard({
     );
   }
 
+  // Generic card for tools without a custom card above. Facility tools never
+  // reach here — they return early above (FacilityResults / empty state) —
+  // so there is deliberately no find_facilities branch in this fallback.
   return (
     <div className="chat-card p-3.5">
       <p className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
@@ -1652,9 +1671,6 @@ function ToolCard({
             or emergency services for you.
           </div>
         </div>
-      ) : (name === "find_facilities" || name === "search_safety_resources") &&
-        Array.isArray(output?.facilities) ? (
-        <FacilityResults output={output as Record<string, unknown>} />
       ) : name === "list_alerts" && Array.isArray(output?.alerts) && output.alerts.length > 0 ? (
         <ul className="space-y-2 text-sm">
           {(output.alerts as Array<Record<string, unknown>>).map((alert, index) => (
@@ -3870,7 +3886,7 @@ export function AllmaChat({
                       message.role === "assistant"
                         ? wideSosLayout
                           ? "w-full max-w-none rounded-none border-0 bg-transparent p-0 shadow-none"
-                          : "chat-msg-card chat-msg-card-ai w-full max-w-[92%] rounded-[1.25rem] border-0 bg-[#F2F2F2] px-3.5 py-3 text-foreground shadow-none dark:bg-muted sm:max-w-[85%]"
+                          : "chat-msg-card chat-msg-card-ai w-full max-w-[92%] rounded-[1.25rem] bg-[#F2F2F2] px-3.5 py-3 text-foreground shadow-none ring-1 ring-border/40 dark:bg-muted sm:max-w-[85%]"
                         : cn(
                             "w-fit max-w-[85%] rounded-none bg-transparent p-0 shadow-none sm:max-w-[80%]",
                             // Other people's bubbles must hug their avatar on the
@@ -4102,6 +4118,15 @@ export function AllmaChat({
                         // One card per tool type per message — model often doubles empties.
                         const firstOfType = message.parts.findIndex((p) => p.type === part.type);
                         if (firstOfType !== index) return null;
+                        // One place list per message — find_facilities and
+                        // search_safety_resources render the same list; if the
+                        // model called both, show only the first one.
+                        if (part.type === "tool-find_facilities" || part.type === "tool-search_safety_resources") {
+                          const firstFacility = message.parts.findIndex(
+                            (p) => p.type === "tool-find_facilities" || p.type === "tool-search_safety_resources",
+                          );
+                          if (firstFacility !== index) return null;
+                        }
                         const card = (
                           <ToolCard
                             key={index}
@@ -4218,7 +4243,7 @@ export function AllmaChat({
                   className="flex max-w-full flex-row items-start gap-2.5"
                 >
                   <img aria-hidden src={robotAvatar} alt="" className="mt-0.5 h-8 w-8 shrink-0 rounded-full border border-border/50 bg-card object-cover shadow-sm" />
-                  <div className="chat-msg-card chat-msg-card-ai min-w-0 max-w-[92%] rounded-[1.25rem] bg-[#F2F2F2] px-3.5 py-3 dark:bg-muted sm:max-w-[85%]">
+                  <div className="chat-msg-card chat-msg-card-ai min-w-0 max-w-[92%] rounded-[1.25rem] bg-[#F2F2F2] px-3.5 py-3 ring-1 ring-border/40 dark:bg-muted sm:max-w-[85%]">
                     {bookingLiveProgress ? (
                       <AgentLiveActivity progress={bookingLiveProgress} />
                     ) : progressSteps ? (
