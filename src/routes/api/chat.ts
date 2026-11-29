@@ -1149,7 +1149,16 @@ You are coordinating this emergency from the start, not just answering questions
             : requireNearbyHelp && softFlowActive
               ? `\n\nEND THE "${flowState.flowLabel}" FLOW NOW. The user needs nearby help — call find_facilities and do not continue survey steps.`
               : "";
-        const directHelpBlock = requireNearbyHelp
+        // An explicit "Search Google / search the web" request wins over the
+        // nearby-help path, so a place name in the query (e.g. a hospital)
+        // does not swallow the web search — and it also suppresses the
+        // facility-search requirement below, so the agent is not told to
+        // call find_facilities and web_search on the same turn.
+        const explicitWebSearch =
+          /\bsearch\s+(google|the\s+web|the\s+internet|online)\b|\bgoogle\s+search\b|\bsearch\s+google\b/i.test(
+            intakeText,
+          );
+        const directHelpBlock = requireNearbyHelp && !explicitWebSearch
           ? `\n\nFACILITY SEARCH REQUIRED THIS TURN: Call find_facilities once with facility_types=[${nearbyTypes.join(", ")}]. Nearby help cards must appear on this reply. Do not open a flow or ask which service they need. Follow the nearby-help location rules. Do not add a media card or repeat the returned place cards. Never write ::find_facilities{…} as text.`
           : "";
         // Keep emergency advice for emergencies outside a guided incident report.
@@ -1182,13 +1191,8 @@ You are coordinating this emergency from the start, not just answering questions
             ? `\n\nHOSPITAL EMAIL DRAFT REQUEST: The user is not signed in, so you cannot show the send card. Write the draft (To, Subject, body with [placeholders]) in this reply, never invent an email address, and tell them to sign in and connect Gmail in Profile to send it from their own address.`
             : "";
 
-        // An explicit "Search Google / search the web" request wins over the
-        // nearby-help path, so a place name in the query (e.g. a hospital)
-        // does not swallow the web search.
-        const explicitWebSearch =
-          /\bsearch\s+(google|the\s+web|the\s+internet|online)\b|\bgoogle\s+search\b|\bsearch\s+google\b/i.test(
-            intakeText,
-          );
+        // (explicitWebSearch is defined above, before directHelpBlock, so an
+        // explicit web-search request also suppresses the facility search.)
         const webSearchTurn =
           wantsWebSearch(intakeText) &&
           safety.level !== "emergency" &&
