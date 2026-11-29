@@ -1182,11 +1182,18 @@ You are coordinating this emergency from the start, not just answering questions
             ? `\n\nHOSPITAL EMAIL DRAFT REQUEST: The user is not signed in, so you cannot show the send card. Write the draft (To, Subject, body with [placeholders]) in this reply, never invent an email address, and tell them to sign in and connect Gmail in Profile to send it from their own address.`
             : "";
 
+        // An explicit "Search Google / search the web" request wins over the
+        // nearby-help path, so a place name in the query (e.g. a hospital)
+        // does not swallow the web search.
+        const explicitWebSearch =
+          /\bsearch\s+(google|the\s+web|the\s+internet|online)\b|\bgoogle\s+search\b|\bsearch\s+google\b/i.test(
+            intakeText,
+          );
         const webSearchTurn =
           wantsWebSearch(intakeText) &&
           safety.level !== "emergency" &&
           !emergencyIncident &&
-          !requireNearbyHelp &&
+          (!requireNearbyHelp || explicitWebSearch) &&
           !bookingAsk &&
           !emailCardMode &&
           !emailIntakeActive &&
