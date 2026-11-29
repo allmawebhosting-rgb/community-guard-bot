@@ -444,6 +444,34 @@ export const Route = createFileRoute("/api/chat")({
                 locationShared: Boolean(room.location_shared),
                 participants: participantNames,
               };
+              // The person in need may have saved health conditions (on their
+              // health reminders). Responders and medics should hear them, so
+              // load them best-effort for the agent to relay in this room.
+              let healthLine = "";
+              if (sosOwnerId) {
+                try {
+                  const { data: healthRows } = await (supabase as any)
+                    .from("health_reminders")
+                    .select("health_context_optional")
+                    .eq("user_id", sosOwnerId)
+                    .not("health_context_optional", "is", null)
+                    .limit(20);
+                  const notes = [
+                    ...new Set(
+                      (healthRows ?? [])
+                        .map((r: { health_context_optional?: unknown }) =>
+                          String(r.health_context_optional ?? "").trim(),
+                        )
+                        .filter((v: string) => v.length > 0),
+                    ),
+                  ];
+                  if (notes.length) {
+                    healthLine = `\n- Known health conditions for ${room.sender_name} (saved by them): ${notes.join(", ")}. Proactively tell responders about these \u2014 include them when you brief a responder, and always for a medical emergency, so responders and medics know before they arrive.`;
+                  }
+                } catch {
+                  // best-effort \u2014 never fail the SOS chat over health notes
+                }
+              }
               const people = participants.length
                 ? participants
                     .map(
@@ -486,7 +514,7 @@ export const Route = createFileRoute("/api/chat")({
               sosAgentBlock = `\n\nSOS AGENT — LIVE ROOM STATE (facts from the emergency system; never invent people, places, or statuses):
 - Person in need: ${room.sender_name}.
 - Emergency type: ${room.emergency_type}. Severity: ${room.severity}. Area: ${room.area}. Exact location shared: ${room.location_shared ? "yes" : "no"}.
-- SOS started at ${room.created_at}.
+- SOS started at ${room.created_at}.${healthLine}
 - People currently in this room (use only for context — do NOT recite as a roster in replies): ${people}.
 - The human you are answering right now: ${askerName ?? "a Safety Network contact"} (${threadIsOwner ? "conversation owner" : "responder / safety contact"}).
 You are a calm, experienced human emergency coordinator — talk like a real person, not a product menu or system log:
@@ -499,6 +527,7 @@ You are a calm, experienced human emergency coordinator — talk like a real per
     – Say whether ${personFirst} is active/messaging in this chat right now when that is clear.
   • End with ONE concrete next action for the responder (e.g. "Are you close enough to reach him?", "Can you call Police 999 while I keep him on the line?", or short first-aid steps).
   • NEVER print "What we know from this chat:", NEVER recite "In this chat now: …" rosters, NEVER dump product menus, welcome cards, or clinic directories unless they explicitly asked for places.
+- If the person in need has mentioned any illness, ongoing health condition, medication, allergy or injury in this conversation, state it clearly when you brief responders, so they and any medics know.
 - If they ask for nearest police, hospital, clinic, pharmacy, ambulance, fire, or directions — call search_safety_resources (or find_facilities) immediately with those categories. Do not refuse; do not change the subject.
 - If they ask to call police / ambulance / fire or need an operator script — call prepare_emergency_dispatch (tel: + spoken script HUD; never auto-dial).
 - If they ask to email a hospital/clinic/contact an incident handoff — call send_incident_email.
@@ -1211,7 +1240,7 @@ You are coordinating this emergency from the start, not just answering questions
           (Boolean(bookingResume) || (bookingSlots !== null && !nextBookingQuestion(bookingSlots, bookingProfile)));
         const bookingBlock = bookingAsk
           ? wantsBooking
-            ? `\n\nAPPOINTMENT BOOKING REQUEST: The user wants to book / schedule a medical appointment — do NOT call find_facilities, do NOT open SOS / ::emergency, and do NOT dump a clinic list unless they also asked for nearest/nearby places. Collect any missing details in ONE short question (hospital/clinic name, preferred time, reason for visit). When you have hospital_name + preferred_time + reason_for_visit, call book_hospital_appointment. If they ask to book by email and you have a clinic email from a prior phone_booking result or the user, call send_incident_email with incidentType=general, a clear appointment-request subject, and the triageSummary describing the visit time/reason — then confirm the email was queued only if success=true. After book_hospital_appointment: ONLY say the appointment was booked if booked=true / success=true. If status is phone_booking, say online booking was unavailable, share phone/email, and offer to email the clinic — never claim it was booked. Never invent a confirmation number. End with ::suggest[…] when you still need a choice.`
+            ? `\n\nAPPOINTMENT BOOKING REQUEST: The user wants to book / schedule a medical appointment — do NOT call find_facilities, do NOT open SOS / ::emergency, and do NOT dump a clinic list unless they also asked for nearest/nearby places. Collect any missing details in ONE short question (hospital/clinic name, preferred time, reason for visit). When you have hospital_name + preferred_time + reason_for_visit, call book_hospital_appointment. If they ask to book by email and you have a clinic email from a prior phone_booking result or the user, call send_incident_email with incidentType=general, a clear appointment-request subject, and the triageSummary describing the visit time/reason — then confirm the email was queued only if success=true. After book_hospital_appointment: ONLY say the appointment was booked if booked=true / success=true. If status is phone_booking, online booking was unavailable for that clinic — never claim it was booked, and do NOT leave the person at a dead end. Think like a resourceful human assistant: (1) use web_search to find that clinic's own appointment/booking page and phone number, and share what you find; (2) then call find_facilities for the same kind of care nearby and offer 2–3 alternative clinics they could book or call instead, with each phone number and how far away it is (the do-not-call-find_facilities rule above applies to the booking attempt itself — after a phone_booking result, finding nearby alternatives is exactly right); (3) still offer to email the original clinic if you have its email. Present the options clearly and let them choose. Never invent a confirmation number, a phone number, or an email you did not get from a tool or a search result. End with ::suggest[…] when you still need a choice.`
             : `\n\nAPPOINTMENT BOOKING REQUEST: The user asked to book an appointment, but the booking agent is not configured on this deployment. Do not pretend you booked anything. Tell them booking is temporarily unavailable, offer to list nearby clinics with find_facilities if they want, and remind Uganda emergency numbers if urgent (Ambulance 911, Toll-free 112, Police 999).`
           : "";
         const emailDraftBlock = emailCardMode
