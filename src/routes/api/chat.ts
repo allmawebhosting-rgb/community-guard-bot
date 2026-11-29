@@ -1298,6 +1298,7 @@ You are coordinating this emergency from the start, not just answering questions
             ? "emergency"
             : explicitWebSearch &&
                 wantsWebSearch(intakeText) &&
+                !isConversationQuestion &&
                 !bookingAsk &&
                 !emailCardMode &&
                 !emailIntakeActive &&
@@ -1319,6 +1320,7 @@ You are coordinating this emergency from the start, not just answering questions
         // booking, no email card, no reporting, no active flow, no nearby
         // help unless the search was explicit) — now read off the route.
         const webSearchTurn =
+          !isConversationQuestion &&
           wantsWebSearch(intakeText) &&
           !emailIntakeActive &&
           (turnRoute === "web-search" || turnRoute === "general");
