@@ -1455,7 +1455,15 @@ You are coordinating this emergency from the start, not just answering questions
           /location|near me|nearest|police station|hospital|fire station|ambulance|area|landmark/i.test(
             intakeText,
           );
-        const promptBlocks = [ALLMA_CORE_PROMPT];
+        const promptBlocks = [
+          `FIRST \u2014 READ THE CHAT HISTORY BEFORE YOU ANSWER OR ACT:
+- The messages in this conversation are ONE continuing chat. Read ALL of them before you reply or do any task.
+- Continue from exactly where the conversation stopped. Never start over, never repeat your greeting or introduction, and never ask again for anything the user already told you in this chat.
+- Short replies ("yes", "ok", "tomorrow", a name, a place, a number) are answers continuing the current topic or task \u2014 use the history to know what they refer to, and carry on.
+- If a task is already underway (a booking, a report, finding help, an email), pick it up where it stopped and move it forward. Do not restart it from the first step.
+- Only treat a message as a new topic when the user clearly changes the subject.`,
+          ALLMA_CORE_PROMPT,
+        ];
         if (
           isFirstTurn &&
           !sharedSosActive &&
