@@ -141,7 +141,10 @@ function failedResult(
 }
 
 const POLL_MS = 3_500;
-const MAX_WAIT_MS = 8 * 60 * 1000;
+// A person waiting in chat should never watch a spinner for 8 minutes.
+// After ~90 seconds the attempt is treated as not booked, and the caller
+// turns that into the phone number + nearby alternatives fallback.
+const MAX_WAIT_MS = 90 * 1000;
 
 async function pollBookingJob(
   base: string,
@@ -243,8 +246,8 @@ export async function bookHospitalAppointment(
       if (resumed) return resumed;
       return failedResult(
         input.hospital_name,
-        "Booking is still running on the agent but timed out waiting for a result. Try again in a minute.",
-        { job_id: input.resume.job_id, status: "running" },
+        "The booking agent could not finish in time, so nothing was booked.",
+        { job_id: input.resume.job_id },
       );
     }
     const startRes = await fetch(`${base}/api/tasks/book-appointment`, {
@@ -288,8 +291,8 @@ export async function bookHospitalAppointment(
 
     return failedResult(
       input.hospital_name,
-      "Booking is still running on the agent but timed out waiting for a result. Try again in a minute, or call Ambulance 911 / Toll-free 112 if urgent.",
-      { job_id: jobId, status: "running" },
+      "The booking agent could not finish in time, so nothing was booked.",
+      { job_id: jobId },
     );
   } catch (error) {
     const message = error instanceof Error ? error.message : "network error";
