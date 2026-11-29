@@ -224,6 +224,19 @@ function dedupeAssistantParts(parts: UIMessage["parts"]): UIMessage["parts"] {
 const FACILITY_CARDS_NOTE =
   "These are the closest places I found. Tap Call to phone one, or Guide me here for directions.\n\n::suggest[Find a hospital | Emergency numbers | Book an appointment]";
 
+/**
+ * An explicit "search Google / search the web" ask. One shared test, used by
+ * the turn router, the empty-reply fallback and the tool filter — so a web
+ * search is never treated as a nearby-help ask in one place and a search in
+ * another. (The Mulago bug was three copies of this idea disagreeing.)
+ */
+const EXPLICIT_WEB_SEARCH_RE =
+  /\bsearch\s+(google|the\s+web|the\s+internet|online)\b|\bgoogle\s+search\b|\bsearch\s+google\b/i;
+
+function isExplicitWebSearch(text: string): boolean {
+  return EXPLICIT_WEB_SEARCH_RE.test(text);
+}
+
 function emptyReplyFallback(
   intakeText: string,
   sos?: {
@@ -279,11 +292,7 @@ function emptyReplyFallback(
     return "I ran the booking agent for that request. Check the booking result above — if it did not finish, tell me another clinic or time and I will try again.\n\n::suggest[Try another clinic | Different time | Find clinics nearby]";
   }
   // Web-search asks contain "hospital" too — never fall through to the nearby-help prompt.
-  if (
-    /\bsearch\s+(google|the\s+web|the\s+internet|online)\b|\bgoogle\s+search\b|\bsearch\s+google\b/i.test(
-      intakeText,
-    )
-  ) {
+  if (isExplicitWebSearch(intakeText)) {
     return "I could not reach live search just now, so I will not guess. Please try again in a moment, or check the official source directly for anything time-sensitive.";
   }
   if (/\bhospital|police station|nearest|near me|find help\b/i.test(intakeText)) {
@@ -1157,15 +1166,15 @@ You are coordinating this emergency from the start, not just answering questions
             : requireNearbyHelp && softFlowActive
               ? `\n\nEND THE "${flowState.flowLabel}" FLOW NOW. The user needs nearby help — call find_facilities and do not continue survey steps.`
               : "";
-        // An explicit "Search Google / search the web" request wins over the
-        // nearby-help path, so a place name in the query (e.g. a hospital)
-        // does not swallow the web search — and it also suppresses the
-        // facility-search requirement below, so the agent is not told to
-        // call find_facilities and web_search on the same turn.
-        const explicitWebSearch =
-          /\bsearch\s+(google|the\s+web|the\s+internet|online)\b|\bgoogle\s+search\b|\bsearch\s+google\b/i.test(
-            intakeText,
-          );
+        // One shared test for an explicit web-search ask (see isExplicitWebSearch
+        // above). It wins over the nearby-help path, so a place name in the query
+        // (e.g. a hospital) does not swallow the web search — and it also
+        // suppresses the facility-search requirement below, so the agent is not
+        // told to call find_facilities and web_search on the same turn.
+        const explicitWebSearch = isExplicitWebSearch(intakeText);
+        // Fires on the nearby-help route, and on a booking turn where the user
+        // also asked for nearest/nearby places (the booking block permits a
+        // clinic list then). Never on a web-search turn.
         const directHelpBlock = requireNearbyHelp && !explicitWebSearch
           ? `\n\nFACILITY SEARCH REQUIRED THIS TURN: Call find_facilities once with facility_types=[${nearbyTypes.join(", ")}]. Nearby help cards must appear on this reply. Do not open a flow or ask which service they need. Follow the nearby-help location rules. Do not add a media card or repeat the returned place cards. Never write ::find_facilities{…} as text.`
           : "";
@@ -1199,19 +1208,66 @@ You are coordinating this emergency from the start, not just answering questions
             ? `\n\nHOSPITAL EMAIL DRAFT REQUEST: The user is not signed in, so you cannot show the send card. Write the draft (To, Subject, body with [placeholders]) in this reply, never invent an email address, and tell them to sign in and connect Gmail in Profile to send it from their own address.`
             : "";
 
-        // (explicitWebSearch is defined above, before directHelpBlock, so an
-        // explicit web-search request also suppresses the facility search.)
+        // ================================================================
+        // TURN ROUTING — one priority order, decided once per turn.
+        // Every prompt block and tool filter below reads from this route,
+        // so the model can never be told to do two jobs at once (the
+        // Mulago bug was web search + facility search on one turn).
+        // First match wins:
+        //   1. emergency — SOS / emergency incident / live SOS room.
+        //      Safety answers first; no search, booking or email card.
+        //   2. web-search — an explicit "search google / search the web"
+        //      ask. No facility tool is available that turn, the
+        //      location block does not load, and the empty-reply fallback
+        //      never answers with a location prompt.
+        //   3. booking — an appointment booking ask. Goes to the booking
+        //      agent; never falls through to nearby help (unless the user
+        //      also asked for nearest/nearby places — see directHelpBlock).
+        //   4. email — the email draft card is open, or the user is
+        //      writing an email. Only draft/send email that turn.
+        //   5. nearby-help — nearest hospital/police/clinic, or an
+        //      injury. Calls find_facilities once.
+        //   6. guided-flow — an active Reporting / Missing person /
+        //      Lost & found / Safety check flow keeps its step. A named
+        //      intent also beats a NON-explicit web-search ask (an explicit
+        //      "Search Google" still wins — see level 2). The old code fired
+        //      both the web search and the flow opener on that turn, which
+        //      contradicted itself; the flow wins now.
+        //   7. general — everything else. A non-explicit web-search ask
+        //      (e.g. "weather in Kampala") still searches here when
+        //      nothing else claims the turn.
+        // ================================================================
+        const isEmergencyTurn =
+          safety.level === "emergency" || Boolean(emergencyIncident) || sharedSosActive;
+        const turnRoute: "emergency" | "web-search" | "booking" | "email" | "nearby-help" | "guided-flow" | "general" =
+          isEmergencyTurn
+            ? "emergency"
+            : explicitWebSearch &&
+                wantsWebSearch(intakeText) &&
+                !bookingAsk &&
+                !emailCardMode &&
+                !emailIntakeActive &&
+                !isReporting &&
+                !flowState.flowLabel
+              ? "web-search"
+              : bookingAsk
+                ? "booking"
+                : emailCardMode
+                  ? "email"
+                  : requireNearbyHelp
+                    ? "nearby-help"
+                    : flowState.flowLabel || intent || isReporting
+                      ? "guided-flow"
+                      : "general";
+        // A web search runs on the web-search route, and on the general route
+        // when the message wants live information and nothing else claimed
+        // the turn. This is exactly the old guard list (no emergency, no
+        // booking, no email card, no reporting, no active flow, no nearby
+        // help unless the search was explicit) — now read off the route.
         const webSearchTurn =
           wantsWebSearch(intakeText) &&
-          safety.level !== "emergency" &&
-          !emergencyIncident &&
-          (!requireNearbyHelp || explicitWebSearch) &&
-          !bookingAsk &&
-          !emailCardMode &&
           !emailIntakeActive &&
-          !sharedSosActive &&
-          !isReporting &&
-          !flowState.flowLabel;
+          (turnRoute === "web-search" || turnRoute === "general");
         const webSearchReady = webSearchTurn && isWebSearchConfigured();
         const webSearchQuery = webSearchTurn ? buildSearchQuery(intakeText) : "";
         const webSearchBlock = webSearchReady
@@ -1228,6 +1284,37 @@ You are coordinating this emergency from the start, not just answering questions
           : intent && !flowState.flowLabel && !emergencyIncident && !requireNearbyHelp && !bookingAsk
             ? `\n\nTHE USER NAMED AN INTENT: ${intent.flow}. Open the "${intent.flow}" flow in THIS reply: first line ::flow{type=${intent.flow}, step=1, total=4, title="…"}, then this opening question: ${intent.opener} and end with a ::suggest[…] line carrying exactly those options. Do NOT ask this as plain prose without a ::suggest line, do NOT greet or introduce yourself, and stay strictly on this subject: never offer unrelated actions (emergency numbers, find help nearby, generate report) while this flow is running.`
           : "");
+
+        // ---- The one tool the model MUST call this turn (if any). Same
+        // priority as the turn route above, in one named place — the forced
+        // tool and the prompt blocks can no longer disagree. Order:
+        // email card → booking ready → explicit web search →
+        // nearby help → general web search. An explicit web search forces
+        // web_search BEFORE the nearby-help branch: a hospital query sets
+        // requireNearbyHelp, so the old order forced find_facilities — but the
+        // facility tools are removed on a search turn, and forcing a tool
+        // that does not exist returns nothing (the 05:32 Mulago failure,
+        // fixed on main as dda2551). Only a genuine nearby-help ask (no
+        // explicit web search) forces find_facilities. Invariant: a forced
+        // tool must always be in the available set (see selectTools) —
+        // never force a removed tool.
+        const forcedToolName:
+          | "draft_email"
+          | "book_hospital_appointment"
+          | "web_search"
+          | "find_facilities"
+          | null =
+          emailCardMode
+            ? "draft_email"
+            : bookingReadyToRun
+              ? "book_hospital_appointment"
+              : explicitWebSearch && webSearchReady
+                ? "web_search"
+                : requireNearbyHelp
+                  ? "find_facilities"
+                  : webSearchReady
+                    ? "web_search"
+                    : null;
 
 
         // ---- Anti-repeat guard: the model must not restate its previous message.
@@ -1258,6 +1345,55 @@ You are coordinating this emergency from the start, not just answering questions
                 ) && !isReporting
               ? `\n\nTOPIC LOCK: The user is seeking first-aid / medical guidance. Continue that subject with clear steps and one follow-up question. Do not open Case Timeline, crime-report flows, or unrelated cards unless they ask.`
               : "";
+
+        // ---- Conversation-topic memory (Allma, 05:31 EAT): keep the agent on
+        // topic across turns. The model already receives the history, but the
+        // large instruction set buries it, so it drifts and re-asks facts the
+        // user already gave. Each turn we restate, in one short block: what
+        // the user is asking about now, what they already said earlier in
+        // this thread, and the facts already known (place, area) — so it
+        // never re-asks for them. This is per-conversation memory, built on
+        // the cross-conversation ALLMA_MEMORY_BLOCK (ai_user_memory), not a
+        // replacement for it. It yields whenever a TOPIC LOCK already covers
+        // the topic (live SOS, a report flow, first-aid) and on booking /
+        // email turns, which carry their own slot memory.
+        const topicEarlier = priorUserTexts
+          .slice(0, -1)
+          .map((t) => t.trim())
+          .filter((t) => t.length >= 4 && t !== askText.trim())
+          .slice(-2);
+        const topicKnown: string[] = [];
+        if (directService) topicKnown.push(`place: ${directService}`);
+        const topicLastArea = [...uiMessages]
+          .reverse()
+          .flatMap((m) => m.parts as Array<{ type: string; output?: { resolved_area?: unknown } }>)
+          .find(
+            (part) =>
+              (part.type === "tool-find_facilities" || part.type === "tool-search_safety_resources") &&
+              typeof part.output?.resolved_area === "string" &&
+              part.output.resolved_area.trim(),
+          )?.output?.resolved_area;
+        if (typeof topicLastArea === "string" && topicLastArea.trim()) {
+          topicKnown.push(`area: ${topicLastArea.trim()}`);
+        }
+        const topicMemoryBlock =
+          topicSticky || turnRoute === "emergency" || turnRoute === "booking" || turnRoute === "email"
+            ? ""
+            : !topicEarlier.length && !topicKnown.length && askText.trim().length < 6
+              ? ""
+              : [
+                  `\n\nCURRENT TOPIC — stay on this conversation, do not drift:`,
+                  `The user is asking about: "${askText.trim().slice(0, 160)}".`,
+                  ...(topicEarlier.length
+                    ? [
+                        `Earlier in this conversation they said: ${topicEarlier.map((t) => `"${t.slice(0, 120)}"`).join("; ")}.`,
+                      ]
+                    : []),
+                  ...(topicKnown.length
+                    ? [`Already known — do not re-ask for these: ${topicKnown.join("; ")}.`]
+                    : []),
+                  `Answer the latest question in this context. If the user changes subject, follow the new subject and drop the old topic.`,
+                ].join("\n");
 
         // ---- Prompt budget: send the compact core always, topic detail only when
         // that topic is actually live. A one-word "hi" no longer pays for the
@@ -1300,7 +1436,13 @@ You are coordinating this emergency from the start, not just answering questions
         if (needsProcedures) promptBlocks.push(ALLMA_PROCEDURES_BLOCK);
         if (emergencyBlock) promptBlocks.push(emergencyBlock);
         promptBlocks.push(priorityPromptBlock(safety.level) + factsPromptBlock(facts));
-        if (needsLocation && !explicitWebSearch) promptBlocks.push(ALLMA_LOCATION_BLOCK);
+        // Never load the nearby-help location block on a web-search turn: it
+        // tells the model to "call find_facilities once", but the facility
+        // tools are removed on a search turn — the model would be told to
+        // call a tool that does not exist and return nothing (the 05:26
+        // Mulago failure). Covers the explicit web-search route and any
+        // general-route search turn.
+        if (needsLocation && !webSearchTurn) promptBlocks.push(ALLMA_LOCATION_BLOCK);
         if (
           memoryBlock ||
           /\b(remember|earlier|previous conversation|last time|my report|my reports|draft)\b/i.test(intakeText)
@@ -1344,6 +1486,12 @@ You are coordinating this emergency from the start, not just answering questions
           step: flowState.step,
           intakeText,
         });
+        // ---- Tool budget: which tools the model may call this turn.
+        // This mirrors the turn route above — the prompt blocks and the
+        // tool set must agree, or the model is told to call a tool that
+        // does not exist (the 05:26 Mulago failure). Overlays that are not
+        // routes (emergency-numbers asks, live SOS, filing locks) keep
+        // their own filters below and are marked as such.
         const selectTools = <T extends Record<string, unknown>>(all: T): T => {
           let entries = Object.entries(all);
           if (!fullMode) {
@@ -1382,9 +1530,11 @@ You are coordinating this emergency from the start, not just answering questions
               ([name]) => name !== "find_facilities" && name !== "search_safety_resources",
             );
           }
-          // An explicit web-search request must not surface place cards: take
-          // the facility tools away entirely on that turn, so the agent can
-          // only answer from the web search results.
+          // Web-search route (d892ce4): an explicit web-search request must
+          // not surface place cards. Take the facility tools away entirely
+          // on that turn, so the agent can only answer from the web search
+          // results. Do not remove this filter — the prompt alone was not
+          // enough (the model still chose the place card).
           if (explicitWebSearch) {
             entries = entries.filter(
               ([name]) => name !== "find_facilities" && name !== "search_safety_resources",
@@ -1500,26 +1650,17 @@ You are coordinating this emergency from the start, not just answering questions
                 ? " This sender is the conversation owner during an active SOS."
                 : " This sender is an authorized Safety Network responder in the shared SOS conversation — brief them on the emergency when they ask."
               : ""
-          }${memoryBlock}${flowBlock}${coordBlock}${intentBlock}${repeatBlock}${topicSticky}\n\nRESPONSE RULES: Always write a clear user-facing text reply in this turn. Never return an empty message. Never call case_timeline unless the user is mid-report and needs progress milestones. Never invent unrelated Case Timeline / Done cards. Ask one clarifying question when details are missing instead of guessing.\n\nTURN BUDGET: exactly one reply per turn. Write your one message with its inline markers, then stop and wait for the user. Never continue on your own with extra explanations, tours, or a second question in the same turn.`,
+          }${memoryBlock}${flowBlock}${coordBlock}${intentBlock}${repeatBlock}${topicMemoryBlock}${topicSticky}\n\nRESPONSE RULES: Always write a clear user-facing text reply in this turn. Never return an empty message. Never call case_timeline unless the user is mid-report and needs progress milestones. Never invent unrelated Case Timeline / Done cards. Ask one clarifying question when details are missing instead of guessing.\n\nTURN BUDGET: exactly one reply per turn. Write your one message with its inline markers, then stop and wait for the user. Never continue on your own with extra explanations, tours, or a second question in the same turn.`,
 
 
           messages: modelMessages,
-          // Injury/emergency turns always search nearby help. Keep a second step so
-          // first-aid text can follow the forced facility tool call.
-          // An explicit web-search request forces web_search — never force
-          // find_facilities on that turn, or the model is told to call a tool
-          // that was taken away and returns nothing.
-          ...(emailCardMode
-            ? { toolChoice: { type: "tool" as const, toolName: "draft_email" } }
-            : bookingReadyToRun
-              ? { toolChoice: { type: "tool" as const, toolName: "book_hospital_appointment" } }
-              : explicitWebSearch && webSearchReady
-                ? { toolChoice: { type: "tool" as const, toolName: "web_search" } }
-                : requireNearbyHelp
-                  ? { toolChoice: { type: "tool" as const, toolName: "find_facilities" } }
-                  : webSearchReady
-                    ? { toolChoice: { type: "tool" as const, toolName: "web_search" } }
-                    : {}),
+          // The forced tool is decided once above (forcedToolName, next to
+          // the turn route) — same priority, one place. Injury/emergency
+          // turns always search nearby help. Keep a second step so first-aid
+          // text can follow the forced facility tool call.
+          ...(forcedToolName
+            ? { toolChoice: { type: "tool" as const, toolName: forcedToolName } }
+            : {}),
           stopWhen: emailCardMode || bookingReadyToRun
             ? [stepCountIs(1)]
             : webSearchReady || (requireNearbyHelp && emergencyIncident)
