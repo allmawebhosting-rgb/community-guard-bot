@@ -313,58 +313,112 @@ const EMAIL_FILE_TLDS = new Set(["png", "jpg", "jpeg", "gif", "svg", "webp", "cs
 /**
  * Allma never GUESSES an email address — but when the user asks for a draft to a
  * named place and gives no address, searching for one is the resourceful move.
- * An address is used ONLY when it is literally published in the web results for
- * that place: printed on the place's own site, in a result whose title names
- * the place, or in the search answer box. Anything weaker stays blank and the
- * draft card asks the user to type the address, exactly as before.
+ * An address is used ONLY when it is literally published for that place:
+ * printed on the place's own website, or printed in the search results with an
+ * address domain that names the place, or corroborated by more than one weak
+ * signal (a result naming the place + the search answer box). Snippets are
+ * also scanned with whitespace removed, because directories often print an
+ * address broken across lines. Anything weaker stays blank and the draft card
+ * asks the user to type the address, exactly as before.
  */
 async function findPublishedEmail(placeName: string): Promise<string | null> {
   const name = placeName.trim();
   if (name.length < 3) return null;
   try {
-    const found = await executeGoogleSearch(`"${name}" email address contact`, {
-      numResults: 5,
-      country: "ug",
-    });
-    if (!found.success) return null;
+    const [quoted, plain] = await Promise.all([
+      executeGoogleSearch(`"${name}" email address contact`, { numResults: 5, country: "ug" }),
+      executeGoogleSearch(`${name} contact email`, { numResults: 5, country: "ug" }),
+    ]);
+    const searches = [quoted, plain].filter((s) => s.success);
+    if (searches.length === 0) return null;
     const genericWords = new Set([
       "hospital", "clinic", "medical", "centre", "center", "station", "police",
-      "uganda", "health", "services", "national", "referral", "general",
+      "uganda", "health", "services", "national", "referral", "general", "saint", "francis",
     ]);
     const nameWords = name
       .toLowerCase()
       .replace(/[^a-z0-9 ]/g, " ")
       .split(/\s+/)
       .filter((w) => w.length > 3 && !genericWords.has(w));
-    const answerBoxEmails = new Set(
-      (found.answerBox?.match(EMAIL_ADDRESS_RE) ?? []).map((e) => e.toLowerCase()),
-    );
-    const candidates: Array<{ email: string; score: number }> = [];
-    for (const item of found.results) {
-      let domain = "";
+    if (nameWords.length === 0) return null;
+
+    type Item = { title: string; link: string; snippet: string };
+    const items: Item[] = [];
+    const answerBoxEmails = new Set<string>();
+    for (const s of searches) {
+      items.push(...s.results);
+      for (const e of s.answerBox?.match(EMAIL_ADDRESS_RE) ?? []) answerBoxEmails.add(e.toLowerCase());
+    }
+
+    const hostOf = (link: string) => {
       try {
-        domain = new URL(item.link).hostname.replace(/^www\./, "");
+        return new URL(link).hostname.replace(/^www\./, "").toLowerCase();
       } catch {
-        /* keep empty */
+        return "";
       }
+    };
+    // The place's own domains: a result link whose host or title names the place.
+    const officialDomains = new Set<string>();
+    for (const item of items) {
+      const host = hostOf(item.link);
+      if (!host) continue;
+      const hostNamesPlace = nameWords.some((w) => host.replace(/[^a-z]/g, "").includes(w));
       const titleNamesPlace = nameWords.some((w) => item.title.toLowerCase().includes(w));
-      const text = `${item.title} ${item.snippet}`;
-      for (const match of text.match(EMAIL_ADDRESS_RE) ?? []) {
-        const email = match.toLowerCase();
-        const emailDomain = email.split("@")[1] ?? "";
-        const tld = emailDomain.split(".").pop() ?? "";
-        if (EMAIL_FILE_TLDS.has(tld)) continue;
-        if (emailDomain.endsWith("allmasafetyai.online")) continue;
-        if (emailDomain === "example.com" || emailDomain === "example.org") continue;
-        let score = 0;
-        if (domain && (emailDomain === domain || emailDomain.endsWith(`.${domain}`))) score += 3;
-        if (titleNamesPlace) score += 2;
-        if (answerBoxEmails.has(email)) score += 2;
-        if (score >= 2) candidates.push({ email, score });
+      if (hostNamesPlace || titleNamesPlace) officialDomains.add(host);
+    }
+
+    const scores = new Map<string, number>();
+    const addCandidate = (email: string, score: number) => {
+      const domain = email.split("@")[1] ?? "";
+      const tld = domain.split(".").pop() ?? "";
+      if (EMAIL_FILE_TLDS.has(tld)) return;
+      if (domain.endsWith("allmasafetyai.online")) return;
+      if (domain === "example.com" || domain === "example.org") return;
+      scores.set(email, Math.max(scores.get(email) ?? 0, score));
+    };
+    const scanText = (text: string, baseScore: number, titleNamesPlace: boolean) => {
+      // Raw text, plus a whitespace-stripped copy for line-broken addresses.
+      for (const variant of [text, text.replace(/\s+/g, "")]) {
+        for (const match of variant.match(EMAIL_ADDRESS_RE) ?? []) {
+          const email = match.toLowerCase();
+          const domain = email.split("@")[1] ?? "";
+          let score = baseScore;
+          if (officialDomains.has(domain)) score += 5;
+          if (nameWords.some((w) => domain.replace(/[^a-z]/g, "").includes(w))) score += 4;
+          if (titleNamesPlace) score += 2;
+          if (answerBoxEmails.has(email)) score += 2;
+          addCandidate(email, score);
+        }
+      }
+    };
+    for (const item of items) {
+      const titleNamesPlace = nameWords.some((w) => item.title.toLowerCase().includes(w));
+      scanText(`${item.title} ${item.snippet}`, 0, titleNamesPlace);
+    }
+
+    // Strongest evidence of all: the address printed on the place's own site.
+    const ownLinks = items.filter((i) => officialDomains.has(hostOf(i.link))).slice(0, 2);
+    for (const item of ownLinks) {
+      try {
+        const res = await fetch(item.link, {
+          headers: { "User-Agent": "Mozilla/5.0 (compatible; AllmaSafetyAI/1.0)" },
+          signal: AbortSignal.timeout(6000),
+        });
+        if (res.ok) {
+          const html = (await res.text()).slice(0, 300_000);
+          // mailto: links are addresses the place deliberately publishes.
+          for (const m of html.matchAll(/mailto:([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/gi)) {
+            addCandidate(m[1].toLowerCase(), 6);
+          }
+          scanText(html, 0, true);
+        }
+      } catch {
+        /* site unreachable — snippet evidence still applies */
       }
     }
-    candidates.sort((a, b) => b.score - a.score);
-    return candidates[0]?.email ?? null;
+
+    const best = [...scores.entries()].sort((a, b) => b[1] - a[1])[0];
+    return best && best[1] >= 4 ? best[0] : null;
   } catch {
     return null;
   }
