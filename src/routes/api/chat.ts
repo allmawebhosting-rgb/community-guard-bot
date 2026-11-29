@@ -1968,7 +1968,16 @@ You are coordinating this emergency from the start, not just answering questions
                     });
                     const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
                     const alternatives = places
-                      .filter((p) => norm(p.name) !== norm(clinicName))
+                      .filter((p) => {
+                        const t = norm(p.type);
+                        const n = norm(p.name);
+                        return (
+                          n !== norm(clinicName) &&
+                          !t.includes("police") &&
+                          !n.includes("police") &&
+                          !t.includes("fire")
+                        );
+                      })
                       .slice(0, 3)
                       .map((p) => ({
                         name: p.name,
