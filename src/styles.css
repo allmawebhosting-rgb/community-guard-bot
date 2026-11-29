@@ -725,7 +725,7 @@
 /* ── Docked chat composer (flush to phone bottom) ────────────────────── */
 .chat-composer-dock {
   padding-top: 0.25rem;
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.75rem);
   background: color-mix(in oklab, var(--background) 96%, transparent);
   -webkit-backdrop-filter: saturate(1.25) blur(18px);
   backdrop-filter: saturate(1.25) blur(18px);
