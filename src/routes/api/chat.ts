@@ -18,6 +18,7 @@ import {
   type EmailHospitalTarget,
   looksLikeClinicName,
   bookingClinicAckReply,
+  clinicNameFromBookingAsk,
   bookingClarifyClinicReply,
   bookingEmailOfferReply,
   bookingHasPreferredTime,
@@ -288,7 +289,12 @@ function emptyReplyFallback(
       isAppointmentBookingAsk(intakeText) &&
       intakeText.length < 100 &&
       !bookingHasPreferredTime(intakeText);
-    if (vague) return BOOKING_OPENER;
+    if (vague) {
+      // A booking ask that already names the clinic (e.g. tapped on a
+      // facility card) keeps that clinic — don't ask "which clinic" again.
+      const named = clinicNameFromBookingAsk(intakeText);
+      return named ? bookingClinicAckReply(named) : BOOKING_OPENER;
+    }
     return "I ran the booking agent for that request. Check the booking result above — if it did not finish, tell me another clinic or time and I will try again.\n\n::suggest[Try another clinic | Different time | Find clinics nearby]";
   }
   // Web-search asks contain "hospital" too — never fall through to the nearby-help prompt.
@@ -892,6 +898,12 @@ You are coordinating this emergency from the start, not just answering questions
             "allma-booking-email",
           );
         }
+        // A booking ask that already names the clinic (e.g. tapped on a
+        // facility card) keeps that clinic — don't ask "which clinic" again.
+        const namedBookingClinic = clinicNameFromBookingAsk(intakeText);
+        const bookingOpener = namedBookingClinic
+          ? bookingClinicAckReply(namedBookingClinic)
+          : BOOKING_OPENER;
         const scripted = sharedSosActive || emailCardMode
           ? null
           : hasSharedAssistantHistory
@@ -899,7 +911,7 @@ You are coordinating this emergency from the start, not just answering questions
               !isBookingEmailAsk(intakeText) &&
               intakeText.trim().length < 100 &&
               !bookingHasPreferredTime(intakeText)
-              ? BOOKING_OPENER
+              ? bookingOpener
               : null
             : scriptedFlowOpener(intakeText, priorFlowLabel);
         if (scripted) {
