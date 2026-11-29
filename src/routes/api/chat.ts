@@ -1506,15 +1506,20 @@ You are coordinating this emergency from the start, not just answering questions
           messages: modelMessages,
           // Injury/emergency turns always search nearby help. Keep a second step so
           // first-aid text can follow the forced facility tool call.
+          // An explicit web-search request forces web_search — never force
+          // find_facilities on that turn, or the model is told to call a tool
+          // that was taken away and returns nothing.
           ...(emailCardMode
             ? { toolChoice: { type: "tool" as const, toolName: "draft_email" } }
             : bookingReadyToRun
               ? { toolChoice: { type: "tool" as const, toolName: "book_hospital_appointment" } }
-              : requireNearbyHelp
-              ? { toolChoice: { type: "tool" as const, toolName: "find_facilities" } }
-              : webSearchReady
+              : explicitWebSearch && webSearchReady
                 ? { toolChoice: { type: "tool" as const, toolName: "web_search" } }
-                : {}),
+                : requireNearbyHelp
+                  ? { toolChoice: { type: "tool" as const, toolName: "find_facilities" } }
+                  : webSearchReady
+                    ? { toolChoice: { type: "tool" as const, toolName: "web_search" } }
+                    : {}),
           stopWhen: emailCardMode || bookingReadyToRun
             ? [stepCountIs(1)]
             : webSearchReady || (requireNearbyHelp && emergencyIncident)
