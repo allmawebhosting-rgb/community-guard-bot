@@ -24,7 +24,7 @@ export function EmailSentCard({
       })
     : null;
   return (
-    <details className="chat-card group w-full overflow-hidden p-0">
+    <details className="group w-full">
       <summary className="flex cursor-pointer list-none items-center gap-2 px-3.5 py-3 text-sm font-semibold text-foreground">
         <Mail className={cn("h-4 w-4 shrink-0", ok ? "text-emerald-600" : "text-destructive")} />
         <span className="min-w-0 flex-1 truncate">
@@ -89,7 +89,7 @@ export function EmergencyDispatchCard({
   };
 
   return (
-    <div className="chat-card w-full space-y-3 p-4">
+    <div className="w-full space-y-3">
       <div className="flex items-start gap-2">
         <Siren className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
         <div>
