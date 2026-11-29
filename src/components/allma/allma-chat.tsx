@@ -904,7 +904,7 @@ function FacilityResults({ output }: { output: Record<string, unknown> }) {
   const visible = showAll ? shown : shown.slice(0, VISIBLE_PLACES);
   // SOS lives once at the top of the assistant message — never inside place cards.
   return (
-    <div className="w-full space-y-2.5" data-testid="safety-resource-list">
+    <div className="w-full min-w-0 space-y-2.5" data-testid="safety-resource-list">
       {facilities.length === 0 ? (
         <p className="rounded-2xl border border-border/60 bg-card p-3.5 text-[14px] leading-relaxed text-foreground">{output.location_unconfirmed ? "I couldn't confirm where you are, so I won't show places that may be far away. Tap Share my location or type your town or area." : "No places found within 50 km of you. Share your location or type your town or area."}</p>
       ) : (
@@ -921,7 +921,7 @@ function FacilityResults({ output }: { output: Record<string, unknown> }) {
               ))}
             </div>
           ) : null}
-          <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
+          <div className="grid min-w-0 grid-cols-1 gap-2 lg:grid-cols-2">
             {visible.map((facility, index) => {
               const lat = Number(facility.lat ?? facility.latitude);
               const lng = Number(facility.lng ?? facility.longitude);
@@ -929,6 +929,11 @@ function FacilityResults({ output }: { output: Record<string, unknown> }) {
               const dest = hasCoords
                 ? `${lat},${lng}`
                 : encodeURIComponent(String(facility.name) + " " + String(facility.district ?? ""));
+              // Directions start from the user's live GPS fix, so Google Maps
+              // navigates from where they actually are instead of leaving
+              // the start point blank (or guessing). Falls back to Maps'
+              // own "your location" when GPS is not shared.
+              const directionsOrigin = userLocation ? `&origin=${userLocation.lat},${userLocation.lng}` : "";
               const rawKm = facility.distance_km;
               const km =
                 rawKm != null && rawKm !== "" && Number.isFinite(Number(rawKm)) && Number(rawKm) > 0
@@ -964,7 +969,7 @@ function FacilityResults({ output }: { output: Record<string, unknown> }) {
                 });
               };
               return (
-                <div key={index} className="flex items-start gap-3 rounded-2xl border border-border/60 bg-card p-3">
+                <div key={index} className="flex min-w-0 items-start gap-3 overflow-hidden rounded-2xl border border-border/60 bg-card p-3">
                   <PlaceThumb photo={photo} type={String(facility.facility_type ?? t)} />
                   <div className="min-w-0 flex-1">
                     <div className="mb-1 flex flex-wrap items-center gap-1.5">
@@ -991,14 +996,14 @@ function FacilityResults({ output }: { output: Record<string, unknown> }) {
                     </div>
                     <p className="truncate text-[15px] font-semibold leading-snug text-foreground">{String(facility.name)}</p>
                     {meta ? <p className="mt-0.5 truncate text-[12.5px] leading-5 text-muted-foreground">{meta}</p> : null}
-                    <div className="mt-2.5 flex gap-2">
+                    <div className="mt-2.5 flex flex-col gap-2 min-[480px]:flex-row">
                       {phone ? (
                         <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className="inline-flex h-9 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-background px-3 text-[13px] font-semibold text-foreground">
                           <Phone className="h-3.5 w-3.5 shrink-0" /> Call place
                         </a>
                       ) : null}
                       <a
-                        href={`https://www.google.com/maps/dir/?api=1&destination=${dest}`}
+                        href={`https://www.google.com/maps/dir/?api=1&destination=${dest}${directionsOrigin}`}
                         target="_blank"
                         rel="noreferrer"
                         onClick={guideHere}
