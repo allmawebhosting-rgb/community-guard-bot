@@ -4270,7 +4270,7 @@ export function AllmaChat({
                   className="flex max-w-full flex-row items-start gap-2.5"
                 >
                   <img aria-hidden src={robotAvatar} alt="" className="mt-0.5 h-8 w-8 shrink-0 rounded-full border border-border/50 bg-card object-cover shadow-sm" />
-                  <div className="chat-msg-card chat-msg-card-ai min-w-0 max-w-[92%] rounded-[1.25rem] bg-[#F2F2F2] px-3.5 py-3 ring-1 ring-border/40 dark:bg-muted sm:max-w-[85%]">
+                  <div className="chat-msg-card chat-msg-card-ai min-w-0 max-w-[92%] rounded-[1.25rem] rounded-bl-md bg-card px-4 py-3 shadow-[0_1px_2px_rgba(16,24,40,0.05),0_12px_28px_-16px_rgba(16,24,40,0.22)] ring-1 ring-border/50 sm:max-w-[85%]">
                     {bookingLiveProgress ? (
                       <AgentLiveActivity progress={bookingLiveProgress} />
                     ) : progressSteps ? (
