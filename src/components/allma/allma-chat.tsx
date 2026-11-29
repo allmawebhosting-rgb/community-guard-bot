@@ -45,6 +45,7 @@ import { toast } from "sonner";
 import {
   AlertCircle,
   Ambulance,
+  Calendar,
   Camera,
   CheckCircle,
   CheckCircle2,
@@ -57,6 +58,7 @@ import {
   HelpCircle,
   Hospital,
   Loader2,
+  Mail,
   MapPin,
   Megaphone,
   Mic,
@@ -859,7 +861,7 @@ function SosTimelineEvent({
   );
 }
 
-function FacilityResults({ output }: { output: Record<string, unknown> }) {
+function FacilityResults({ output, onSend }: { output: Record<string, unknown>; onSend?: (text: string) => void }) {
   const userLocation = useSharedUserLocation();
   const serverSource: DistanceSource =
     output.distance_source === "gps" ||
@@ -934,6 +936,7 @@ function FacilityResults({ output }: { output: Record<string, unknown> }) {
               // the start point blank (or guessing). Falls back to Maps'
               // own "your location" when GPS is not shared.
               const directionsOrigin = userLocation ? `&origin=${userLocation.lat},${userLocation.lng}` : "";
+              const facilityName = String(facility.name ?? "this place");
               const rawKm = facility.distance_km;
               const km =
                 rawKm != null && rawKm !== "" && Number.isFinite(Number(rawKm)) && Number(rawKm) > 0
@@ -1011,6 +1014,24 @@ function FacilityResults({ output }: { output: Record<string, unknown> }) {
                       >
                         <Navigation className="h-3.5 w-3.5 shrink-0" /> Guide me here
                       </a>
+                      {onSend ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => onSend(`Book an appointment at ${facilityName}`)}
+                            className="inline-flex h-9 min-w-0 flex-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-background px-3 text-[13px] font-semibold text-foreground"
+                          >
+                            <Calendar className="h-3.5 w-3.5 shrink-0" /> Book appointment
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onSend(`Write an email to ${facilityName}`)}
+                            className="inline-flex h-9 min-w-0 flex-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-background px-3 text-[13px] font-semibold text-foreground"
+                          >
+                            <Mail className="h-3.5 w-3.5 shrink-0" /> Email
+                          </button>
+                        </>
+                      ) : null}
                     </div>
                   </div>
                 </div>
@@ -1464,6 +1485,7 @@ function ToolCard({
     const area = output?.area ? String(output.area) : "";
     return (
       <FacilityResults
+        onSend={onSend}
         output={{
           facilities,
           resolved_area: area && !/^your shared/i.test(area) ? area : undefined,
@@ -1584,7 +1606,7 @@ function ToolCard({
   if (name === "find_facilities" || name === "search_safety_resources") {
     const facilities = Array.isArray(output?.facilities) ? output.facilities : [];
     if (facilities.length) {
-      return <FacilityResults output={output as Record<string, unknown>} />;
+      return <FacilityResults output={output as Record<string, unknown>} onSend={onSend} />;
     }
     return (
       <div className="chat-card w-full space-y-3 p-4">
