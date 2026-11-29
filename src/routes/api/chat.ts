@@ -63,7 +63,7 @@ import { hasRecentEmergencyRun, startEmergencyRun } from "@/lib/emergency-contac
 import { resolveUgandaPlace } from "@/lib/uganda-places";
 import { createEmergencyCard } from "@/lib/emergency-stream";
 import { CF_CHAT_MODEL, getCloudflareChatModel } from "@/lib/cloudflare-ai.server";
-import { lookupHospitalContact } from "@/lib/places.server";
+import { lookupHospitalContact, lookupNearbyPlaces } from "@/lib/places.server";
 import { getGatewayFailure, selectChatStream } from "@/lib/ai-gateway-errors";
 import { createFileRoute } from "@tanstack/react-router";
 import { withTimeoutFallback } from "@/lib/async-timeout";
@@ -1952,6 +1952,34 @@ You are coordinating this emergency from the start, not just answering questions
                     booked: Boolean(result.success) && result.status === "completed",
                   };
                 };
+                // When online booking does not complete, do not leave the
+                // person at a dead end: attach other clinics near them (or
+                // near the clinic they chose) that they could book instead.
+                const withAlternatives = async (shaped: ReturnType<typeof shape>) => {
+                  if (shaped.booked) return shaped;
+                  try {
+                    const places = await lookupNearbyPlaces({
+                      latitude: sharedCoords?.latitude ?? Number.NaN,
+                      longitude: sharedCoords?.longitude ?? Number.NaN,
+                      ...(sharedCoords ? {} : { searchText: clinicName }),
+                      radiusMeters: 15_000,
+                      limit: 8,
+                      types: ["hospital", "medical_clinic", "doctor"],
+                    });
+                    const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
+                    const alternatives = places
+                      .filter((p) => norm(p.name) !== norm(clinicName))
+                      .slice(0, 3)
+                      .map((p) => ({
+                        name: p.name,
+                        phone: p.phone ?? null,
+                        distance_km: Math.round((p.distance_m / 1000) * 10) / 10,
+                      }));
+                    return alternatives.length ? { ...shaped, alternatives } : shaped;
+                  } catch {
+                    return shaped;
+                  }
+                };
                 if (bookingResume) {
                   emitBooking("Got your answer — continuing the booking…");
                   const resumed = await bookHospitalAppointment({
@@ -1962,7 +1990,7 @@ You are coordinating this emergency from the start, not just answering questions
                     onProgress: (update) => emitBookingUpdate(update),
                   });
                   reportProgress("writing");
-                  return shape(resumed);
+                  return await withAlternatives(shape(resumed));
                 }
                 emitBooking("Looking up the clinic now…", [
                   { label: "Reading your appointment request…", status: "completed" },
@@ -2037,7 +2065,7 @@ You are coordinating this emergency from the start, not just answering questions
                   },
                 });
                 reportProgress("writing");
-                return shape(result, contact.phone);
+                return await withAlternatives(shape(result, contact.phone));
               },
             }),
             find_facilities: tool({
