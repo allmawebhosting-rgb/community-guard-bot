@@ -10,12 +10,8 @@ export const signUpWithPhone = createServerFn({ method: "POST" })
     if (!input || typeof input.phone !== "string" || !isLikelyValidPhone(input.phone)) {
       throw new Error("Enter a valid phone number.");
     }
-    if (
-      typeof input.password !== "string" ||
-      input.password.length < 6 ||
-      input.password.length > 72
-    ) {
-      throw new Error("Your PIN or password needs at least 6 characters.");
+    if (typeof input.password !== "string" || !/^\d{6}$/.test(input.password)) {
+      throw new Error("Your PIN needs to be exactly 6 numbers.");
     }
     const fullName = typeof input.fullName === "string" ? input.fullName.trim().slice(0, 80) : "";
     return { phone: input.phone, password: input.password, fullName };
