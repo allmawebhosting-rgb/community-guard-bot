@@ -176,7 +176,7 @@ export function BookingResultCard({
   const isContactQuestion = /website or phone number/i.test(questionText);
 
   return (
-    <div className={cn("chat-card w-full overflow-hidden border", styles.card, className)}>
+    <div className={cn("w-full", className)}>
       <div className="flex items-start gap-3 p-4 pb-3">
         <span className={cn("mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full", styles.badge)}>
           {running ? (
