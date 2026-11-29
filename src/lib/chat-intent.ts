@@ -130,6 +130,22 @@ export function bookingClinicAckReply(clinicName: string) {
   return `Got it — I'll use **${name}**.\n\nWhen do you want to go, and what's the reason for the visit in a short phrase?\n\n::suggest[Tomorrow morning checkup | This afternoon | Next Monday]`;
 }
 
+/**
+ * Pull a clinic/hospital name out of a booking ask such as
+ * "Book an appointment at Mulago National Referral Hospital".
+ * Returns null when no clinic is named, so the generic opener
+ * (which asks which clinic) is still used.
+ */
+export function clinicNameFromBookingAsk(text: string): string | null {
+  const t = text.trim();
+  const m = t.match(/\bbook\s+(?:an?\s+)?appointment\s+(?:at|with|for)\s+(.+?)\s*$/i);
+  if (!m) return null;
+  const name = m[1].trim().replace(/\s+/g, " ").replace(/[.!,?]+$/, "");
+  if (!name || name.length < 3 || name.length > 80) return null;
+  if (!looksLikeClinicName(name)) return null;
+  return name;
+}
+
 /** Follow-up was not a clinic name — ask clearly without pretending we picked one. */
 export function bookingClarifyClinicReply() {
   return `Which hospital or clinic should I book — for example **Jinja Main Hospital** or **Jemia Doctors Chambers**?\n\n::suggest[Jinja Main Hospital | Jemia Doctors Chambers | Cancel booking]`;
