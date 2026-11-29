@@ -30,7 +30,7 @@ export function AssistantHero({ onSelect, className }: { onSelect: (prompt: stri
         <motion.p
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
-          className="text-center font-display text-[1.35rem] font-bold tracking-tight text-foreground sm:text-[1.55rem]"
+          className="text-center text-[12px] font-bold uppercase tracking-[0.18em] text-muted-foreground"
         >
           Allma Safety AI
         </motion.p>
