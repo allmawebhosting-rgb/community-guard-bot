@@ -1094,6 +1094,16 @@ You are coordinating this emergency from the start, not just answering questions
               .map((m) => textOf(m))
               .find((text) => text.trim() && !/^\s*my (?:current )?location is:?\s*-?\d/i.test(text)) ?? intakeText)
           : intakeText;
+        // A question ABOUT this conversation ("what is my name?", "who is
+        // the clinic for?", "which town did I say?") only mentions a place
+        // word \u2014 it is not a fresh request for places. It must reach the
+        // model with the chat history, never re-run the facility search and
+        // repeat the last result.
+        const isConversationQuestion =
+          /\b(what|who|which|when|where|why|how)\b[^.!?]*\b(i|we)\s+(said|say|told|asked|mentioned|wanted|want|needed|need)\b/i.test(intakeText) ||
+          /\bwhat('?s| is| was) my\b/i.test(intakeText) ||
+          /\bdo you remember\b|\bremember what\b/i.test(intakeText) ||
+          /\bwho is\b[^.!?]*\bfor\b\s*\??\s*$/i.test(intakeText.trim());
         const directFacilityTypes = [
           [/\bpolice(?: station| post)?\b/i, "police"],
           [/\b(?:hospital|clinic|pharmacy|pharmacist|doctor|health cent(?:re|er))\b/i, "hospital"],
@@ -1107,8 +1117,11 @@ You are coordinating this emergency from the start, not just answering questions
         if (directFacilityTypes.length === 0 && /find help|help nearby|nearby help|near me|nearest/i.test(askText)) {
           directFacilityTypes.push("police", "hospital");
         }
-        const directService = directFacilityTypes[0] ??
-          (/\bhospital|clinic|pharmac|ambulance|police|fire station|fire brigade/i.exec(askText)?.[0] ?? null);
+        if (isConversationQuestion) directFacilityTypes.length = 0;
+        const directService = isConversationQuestion
+          ? null
+          : directFacilityTypes[0] ??
+            (/\bhospital|clinic|pharmac|ambulance|police|fire station|fire brigade/i.exec(askText)?.[0] ?? null);
         // Soft flows (Safety check / Advice) must not block medical first-aid. Hard report
         // flows still suppress emergency classification so the wizard stays in control.
         const hardFlowBlocksEmergency = Boolean(flowState.flowLabel) && !softFlowActive;
