@@ -62,6 +62,7 @@ export type BookingOutcomeInput = {
   payment_required?: boolean;
   needs_input?: boolean;
   field?: string;
+  alternatives?: Array<{ name: string; phone?: string | null; distance_km?: number | null }>;
 };
 
 /** The one plain-language line after a booking attempt, from what actually happened, never from model prose. */
@@ -78,5 +79,11 @@ export function bookingOutcomeText(output: BookingOutcomeInput, clinic: string, 
   const phone = output.clinic_phone?.trim();
   const pay = output.payment_required ? " The clinic asks for payment first, so it was not completed." : "";
   const call = phone ? ` You can call them on ${phone} to book by phone.` : "";
-  return `I could not confirm a booking at ${name}.${pay}${call} Nothing is reserved yet. Tell me another clinic or time to book your appointment there.\n\n::suggest[Try another clinic | Different time | Find clinics nearby]`;
+  const altList = (output.alternatives ?? []).filter((a) => a && typeof a.name === "string" && a.name.trim());
+  const alt = altList.length
+    ? ` Other clinics nearby you could book instead: ${altList
+        .map((a) => `${a.name.trim()}${a.phone ? ` (call ${a.phone})` : ""}${typeof a.distance_km === "number" ? `, ${a.distance_km} km away` : ""}`)
+        .join("; ")}.`
+    : "";
+  return `I could not confirm a booking at ${name}.${pay}${call}${alt} Nothing is reserved yet. Tell me another clinic or time to book your appointment there.\n\n::suggest[Try another clinic | Different time | Find clinics nearby]`;
 }
