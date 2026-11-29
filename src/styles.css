@@ -893,8 +893,8 @@
   transition: background-color 150ms ease, color 150ms ease, transform 150ms ease, opacity 150ms ease;
 }
 .composer-attach-btn {
-  height: 32px;
-  width: 32px;
+  height: 36px;
+  width: 36px;
   background: color-mix(in oklab, var(--foreground) 7%, transparent);
   color: var(--foreground);
 }
@@ -915,7 +915,9 @@
   max-width: 100%;
   background: var(--card);
   border: 1px solid color-mix(in oklab, var(--foreground) 8%, transparent);
-  box-shadow: 0 1px 2px color-mix(in oklab, var(--foreground) 4%, transparent);
+  box-shadow:
+    0 1px 2px color-mix(in oklab, var(--foreground) 4%, transparent),
+    0 16px 36px -20px color-mix(in oklab, var(--foreground) 25%, transparent);
 }
 .composer-shell.composer-pill {
   background: var(--card);
@@ -1734,10 +1736,10 @@
   line-height: 1.55;
 }
 .chat-msg-card-ai {
-  background: #f2f2f2;
+  background: var(--card);
 }
 .dark .chat-msg-card-ai {
-  background: var(--muted);
+  background: var(--card);
 }
 .chat-msg-body p {
   font-size: 15px;
