@@ -602,16 +602,18 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
     const root = document.documentElement;
     const update = () => {
       root.style.setProperty("--app-h", `${Math.round(vv.height)}px`);
-      root.style.setProperty("--app-top", `${Math.round(vv.offsetTop)}px`);
     };
     update();
     vv.addEventListener("resize", update);
     vv.addEventListener("scroll", update);
+    window.addEventListener("focusin", update);
+    window.addEventListener("focusout", update);
     return () => {
       vv.removeEventListener("resize", update);
       vv.removeEventListener("scroll", update);
+      window.removeEventListener("focusin", update);
+      window.removeEventListener("focusout", update);
       root.style.removeProperty("--app-h");
-      root.style.removeProperty("--app-top");
     };
   }, [isChat]);
 
@@ -620,7 +622,7 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
       className={cn(
         "flex w-full min-w-0 overflow-x-hidden bg-background",
         isChat
-          ? "fixed inset-x-0 top-[var(--app-top,0px)] h-[var(--app-h,100dvh)] max-h-[var(--app-h,100dvh)] overflow-hidden [overflow:clip]"
+          ? "fixed inset-x-0 top-0 h-[var(--app-h,100dvh)] max-h-[var(--app-h,100dvh)] overflow-hidden [overflow:clip]"
           : "relative min-h-[100dvh]",
       )}
     >
