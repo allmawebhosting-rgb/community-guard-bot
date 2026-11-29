@@ -4499,7 +4499,7 @@ export function AllmaChat({
                     }
                     enterKeyHint="send"
                     rows={1}
-                    className="composer-textarea min-h-[44px] max-h-[140px] bg-transparent px-1.5 py-2.5 text-[15px] leading-6 sm:text-[15px]"
+                    className="composer-textarea min-h-[44px] max-h-[140px] bg-transparent px-1.5 py-2.5 text-base leading-6 sm:text-[15px]"
                     onFocus={() => setAttachMenuOpen(false)}
                     onChange={(event) => {
                       setComposerText(event.target.value);

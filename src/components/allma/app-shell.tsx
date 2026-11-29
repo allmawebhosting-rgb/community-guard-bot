@@ -250,7 +250,7 @@ function DesktopSidebar() {
                 aria-label="Sign out"
                 onClick={async () => {
                   await signOut();
-                  navigate({ to: "/", replace: true });
+                  navigate({ to: "/auth", replace: true });
                 }}
                 className="grid h-7 w-7 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               >
@@ -399,7 +399,7 @@ function SideDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
                     onClick={async () => {
                       await signOut();
                       onClose();
-                      navigate({ to: "/", replace: true });
+                      navigate({ to: "/auth", replace: true });
                     }}
                     className="grid h-7 w-7 place-items-center rounded-full bg-background/60 text-muted-foreground transition-colors hover:text-foreground"
                   >
@@ -590,11 +590,34 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
     };
   }, [isChat]);
 
+  // Keep the chat shell exactly as tall as the *visible* viewport. iOS Safari
+  // does not shrink 100dvh when the keyboard opens and leaves the layout
+  // panned after it closes, which stranded the composer mid-screen with a
+  // blank gap below it. Tracking visualViewport keeps the composer docked
+  // above the keyboard and back at the bottom when the keyboard closes.
+  useEffect(() => {
+    if (!isChat) return;
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const root = document.documentElement;
+    const update = () => {
+      root.style.setProperty("--app-h", `${Math.round(vv.height)}px`);
+    };
+    update();
+    vv.addEventListener("resize", update);
+    vv.addEventListener("scroll", update);
+    return () => {
+      vv.removeEventListener("resize", update);
+      vv.removeEventListener("scroll", update);
+      root.style.removeProperty("--app-h");
+    };
+  }, [isChat]);
+
   return (
     <div
       className={cn(
         "relative flex w-full min-w-0 overflow-x-hidden bg-background",
-        isChat ? "h-[100dvh] max-h-[100dvh] overflow-hidden [overflow:clip]" : "min-h-[100dvh]",
+        isChat ? "h-[var(--app-h,100dvh)] max-h-[var(--app-h,100dvh)] overflow-hidden [overflow:clip]" : "min-h-[100dvh]",
       )}
     >
       <div className="signal-streak pointer-events-none fixed inset-0 -z-10 opacity-70" />
