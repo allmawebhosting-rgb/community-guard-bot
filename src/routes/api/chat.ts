@@ -307,6 +307,69 @@ function emptyReplyFallback(
   return "I am here to help with first aid, reporting, missing persons, lost & found, and nearby hospitals or police. What do you need right now?\n\n::suggest[First aid | Report a crime | Find help nearby | Emergency numbers]";
 }
 
+const EMAIL_ADDRESS_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+const EMAIL_FILE_TLDS = new Set(["png", "jpg", "jpeg", "gif", "svg", "webp", "css", "js", "json", "pdf"]);
+
+/**
+ * Allma never GUESSES an email address — but when the user asks for a draft to a
+ * named place and gives no address, searching for one is the resourceful move.
+ * An address is used ONLY when it is literally published in the web results for
+ * that place: printed on the place's own site, in a result whose title names
+ * the place, or in the search answer box. Anything weaker stays blank and the
+ * draft card asks the user to type the address, exactly as before.
+ */
+async function findPublishedEmail(placeName: string): Promise<string | null> {
+  const name = placeName.trim();
+  if (name.length < 3) return null;
+  try {
+    const found = await executeGoogleSearch(`"${name}" email address contact`, {
+      numResults: 5,
+      country: "ug",
+    });
+    if (!found.success) return null;
+    const genericWords = new Set([
+      "hospital", "clinic", "medical", "centre", "center", "station", "police",
+      "uganda", "health", "services", "national", "referral", "general",
+    ]);
+    const nameWords = name
+      .toLowerCase()
+      .replace(/[^a-z0-9 ]/g, " ")
+      .split(/\s+/)
+      .filter((w) => w.length > 3 && !genericWords.has(w));
+    const answerBoxEmails = new Set(
+      (found.answerBox?.match(EMAIL_ADDRESS_RE) ?? []).map((e) => e.toLowerCase()),
+    );
+    const candidates: Array<{ email: string; score: number }> = [];
+    for (const item of found.results) {
+      let domain = "";
+      try {
+        domain = new URL(item.link).hostname.replace(/^www\./, "");
+      } catch {
+        /* keep empty */
+      }
+      const titleNamesPlace = nameWords.some((w) => item.title.toLowerCase().includes(w));
+      const text = `${item.title} ${item.snippet}`;
+      for (const match of text.match(EMAIL_ADDRESS_RE) ?? []) {
+        const email = match.toLowerCase();
+        const emailDomain = email.split("@")[1] ?? "";
+        const tld = emailDomain.split(".").pop() ?? "";
+        if (EMAIL_FILE_TLDS.has(tld)) continue;
+        if (emailDomain.endsWith("allmasafetyai.online")) continue;
+        if (emailDomain === "example.com" || emailDomain === "example.org") continue;
+        let score = 0;
+        if (domain && (emailDomain === domain || emailDomain.endsWith(`.${domain}`))) score += 3;
+        if (titleNamesPlace) score += 2;
+        if (answerBoxEmails.has(email)) score += 2;
+        if (score >= 2) candidates.push({ email, score });
+      }
+    }
+    candidates.sort((a, b) => b.score - a.score);
+    return candidates[0]?.email ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** Pull a short human situation line from earlier user messages (e.g. nosebleed). */
 function situationCueFromHistory(texts: string[]): string | null {
   for (let i = texts.length - 1; i >= 0; i--) {
@@ -1257,7 +1320,7 @@ You are coordinating this emergency from the start, not just answering questions
             : `\n\nAPPOINTMENT BOOKING REQUEST: The user asked to book an appointment, but the booking agent is not configured on this deployment. Do not pretend you booked anything. Tell them booking is temporarily unavailable, offer to list nearby clinics with find_facilities if they want, and remind Uganda emergency numbers if urgent (Ambulance 911, Toll-free 112, Police 999).`
           : "";
         const emailDraftBlock = emailCardMode
-          ? `\n\nEMAIL DRAFT REQUEST (user's Gmail connected: ${gmailConnected ? "yes" : "no"}): The user asked you to write an email. Call draft_email exactly once — it shows them an editable card with To, Subject, Body and a "Send from my Gmail" button. Do NOT write the email in chat text and do NOT call any other tool. Write a finished email the user could send as it is. NEVER use square brackets or template placeholders such as [Patient Name], [Symptoms], [Location], [Callback Number] or [Your Name] anywhere in the subject or body. Use ONLY these known facts about the sender, and only where they help:\n${emailFactsBlock(emailContext)}\nIf a detail is not listed above, leave it out of the sentence or word it naturally (for example "I would like to ask about appointment availability") — never invent a name, symptom, place, date, time or phone number. Sign with the sender's name only if it is listed. Keep the subject short and specific (under 60 characters, for example "Appointment request – <sender name>"). Set to ONLY to an email address the user typed in their own messages; otherwise null — our directory has no hospital email addresses and you must never invent or guess one. Set recipient_name to the hospital or person if named. You never send anything; the user taps Send themselves. For a life-threatening emergency tell them to call 999 / 112 / 911 themselves — never dial for them.`
+          ? `\n\nEMAIL DRAFT REQUEST (user's Gmail connected: ${gmailConnected ? "yes" : "no"}): The user asked you to write an email. Call draft_email exactly once — it shows them an editable card with To, Subject, Body and a "Send from my Gmail" button. Do NOT write the email in chat text and do NOT call any other tool. Write a finished email the user could send as it is. NEVER use square brackets or template placeholders such as [Patient Name], [Symptoms], [Location], [Callback Number] or [Your Name] anywhere in the subject or body. Use ONLY these known facts about the sender, and only where they help:\n${emailFactsBlock(emailContext)}\nIf a detail is not listed above, leave it out of the sentence or word it naturally (for example "I would like to ask about appointment availability") — never invent a name, symptom, place, date, time or phone number. Sign with the sender's name only if it is listed. Keep the subject short and specific (under 60 characters, for example "Appointment request – <sender name>"). Set to ONLY to an email address the user typed in their own messages; otherwise null — Allma then searches the web automatically for the place's published email address and fills it in when one is found. Never invent or guess an address yourself. Set recipient_name to the hospital or person if named. You never send anything; the user taps Send themselves. For a life-threatening emergency tell them to call 999 / 112 / 911 themselves — never dial for them.`
           : isHospitalEmailDraftAsk(intakeText)
             ? `\n\nHOSPITAL EMAIL DRAFT REQUEST: The user is not signed in, so you cannot show the send card. Write the draft (To, Subject, body with [placeholders]) in this reply, never invent an email address, and tell them to sign in and connect Gmail in Profile to send it from their own address.`
             : "";
@@ -2694,7 +2757,7 @@ You are coordinating this emergency from the start, not just answering questions
             }),
             draft_email: tool({
               description:
-                "Show the user an editable EMAIL DRAFT card (To, Subject, Body) with a 'Send from my Gmail' button. This tool NEVER sends anything: the user reviews, edits and taps Send themselves. Use it when they ask you to write or send an email (for example to a nearby hospital). Pass `to` only if you were given a real address by the user or by a tool result; otherwise leave it null so the card asks the user to type it. Never guess or invent an email address. Never write [placeholders] in the subject or body.",
+                "Show the user an editable EMAIL DRAFT card (To, Subject, Body) with a 'Send from my Gmail' button. This tool NEVER sends anything: the user reviews, edits and taps Send themselves. Use it when they ask you to write or send an email (for example to a nearby hospital). Pass `to` only if you were given a real address by the user or by a tool result; otherwise leave it null — when you name the recipient, Allma automatically searches the web for that place's published email address and fills it in if one is found; only when none is found does the card ask the user to type it. Never guess or invent an email address. Never write [placeholders] in the subject or body.",
               inputSchema: z.object({
                 to: z
                   .string()
@@ -2713,11 +2776,18 @@ You are coordinating this emergency from the start, not just answering questions
                   .max(8000)
                   .describe("Full, ready-to-send email text. No square brackets or placeholders; leave unknown details out."),
               }),
-              execute: async ({ to, recipient_name, subject, body }) =>
-                finalizeModelDraft({ recipient_name, subject, body }, emailContext, {
+              execute: async ({ to, recipient_name, subject, body }) => {
+                const trusted = trustedRecipient(to, {
+                  latest: emailAskText,
+                  conversation: userConversationText,
+                });
+                const resolvedTo =
+                  trusted ?? (recipient_name ? await findPublishedEmail(recipient_name) : null);
+                return finalizeModelDraft({ recipient_name, subject, body }, emailContext, {
                   askText: emailAskText,
-                  to: trustedRecipient(to, { latest: emailAskText, conversation: userConversationText }),
-                }),
+                  to: resolvedTo,
+                });
+              },
             }),
             web_search: tool({
               description:
