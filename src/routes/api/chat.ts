@@ -278,6 +278,14 @@ function emptyReplyFallback(
     if (vague) return BOOKING_OPENER;
     return "I ran the booking agent for that request. Check the booking result above — if it did not finish, tell me another clinic or time and I will try again.\n\n::suggest[Try another clinic | Different time | Find clinics nearby]";
   }
+  // Web-search asks contain "hospital" too — never fall through to the nearby-help prompt.
+  if (
+    /\bsearch\s+(google|the\s+web|the\s+internet|online)\b|\bgoogle\s+search\b|\bsearch\s+google\b/i.test(
+      intakeText,
+    )
+  ) {
+    return "I could not reach live search just now, so I will not guess. Please try again in a moment, or check the official source directly for anything time-sensitive.";
+  }
   if (/\bhospital|police station|nearest|near me|find help\b/i.test(intakeText)) {
     return "Tell me a town or share your location, and I will look for the nearest help.\n\n::suggest[Share my location | Type a town | Emergency numbers]";
   }
@@ -1292,7 +1300,7 @@ You are coordinating this emergency from the start, not just answering questions
         if (needsProcedures) promptBlocks.push(ALLMA_PROCEDURES_BLOCK);
         if (emergencyBlock) promptBlocks.push(emergencyBlock);
         promptBlocks.push(priorityPromptBlock(safety.level) + factsPromptBlock(facts));
-        if (needsLocation) promptBlocks.push(ALLMA_LOCATION_BLOCK);
+        if (needsLocation && !explicitWebSearch) promptBlocks.push(ALLMA_LOCATION_BLOCK);
         if (
           memoryBlock ||
           /\b(remember|earlier|previous conversation|last time|my report|my reports|draft)\b/i.test(intakeText)
