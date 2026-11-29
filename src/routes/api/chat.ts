@@ -1374,6 +1374,14 @@ You are coordinating this emergency from the start, not just answering questions
               ([name]) => name !== "find_facilities" && name !== "search_safety_resources",
             );
           }
+          // An explicit web-search request must not surface place cards: take
+          // the facility tools away entirely on that turn, so the agent can
+          // only answer from the web search results.
+          if (explicitWebSearch) {
+            entries = entries.filter(
+              ([name]) => name !== "find_facilities" && name !== "search_safety_resources",
+            );
+          }
           if (!wantsDispatch && !sharedSosActive) {
             entries = entries.filter(([name]) => name !== "prepare_emergency_dispatch");
           }
