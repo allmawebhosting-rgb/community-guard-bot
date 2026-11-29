@@ -996,9 +996,9 @@ function FacilityResults({ output }: { output: Record<string, unknown> }) {
                     </div>
                     <p className="truncate text-[15px] font-semibold leading-snug text-foreground">{String(facility.name)}</p>
                     {meta ? <p className="mt-0.5 truncate text-[12.5px] leading-5 text-muted-foreground">{meta}</p> : null}
-                    <div className="mt-2.5 flex flex-col gap-2 min-[480px]:flex-row">
+                    <div className="mt-2.5 flex flex-wrap gap-2">
                       {phone ? (
-                        <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className="inline-flex h-9 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-background px-3 text-[13px] font-semibold text-foreground">
+                        <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className="inline-flex h-9 min-w-0 flex-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-background px-3 text-[13px] font-semibold text-foreground">
                           <Phone className="h-3.5 w-3.5 shrink-0" /> Call place
                         </a>
                       ) : null}
@@ -1007,7 +1007,7 @@ function FacilityResults({ output }: { output: Record<string, unknown> }) {
                         target="_blank"
                         rel="noreferrer"
                         onClick={guideHere}
-                        className="inline-flex h-9 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-chat-accent px-3 text-[13px] font-semibold text-chat-accent-foreground"
+                        className="inline-flex h-9 min-w-0 flex-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-chat-accent px-3 text-[13px] font-semibold text-chat-accent-foreground"
                       >
                         <Navigation className="h-3.5 w-3.5 shrink-0" /> Guide me here
                       </a>
