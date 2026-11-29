@@ -799,9 +799,9 @@ function SosTimelineEvent({
       <div className="min-w-0 max-w-[84%]">
         <div
           className={cn(
-            "chat-msg-card px-3.5 py-2.5 text-left text-[15px] leading-[1.55]",
+            "chat-msg-card px-4 py-2.5 text-left text-[15px] leading-[1.55]",
             mine
-              ? "chat-msg-card-user rounded-[1.25rem] bg-primary text-primary-foreground shadow-sm"
+              ? "chat-msg-card-user rounded-[1.25rem] rounded-br-md bg-primary text-primary-foreground shadow-sm"
               : "rounded-[1.25rem] rounded-bl-md bg-card text-foreground shadow-[0_1px_2px_rgba(16,24,40,0.06),0_10px_24px_-12px_rgba(16,24,40,0.30)] ring-1 ring-border/50",
           )}
         >
@@ -3913,7 +3913,7 @@ export function AllmaChat({
                       message.role === "assistant"
                         ? wideSosLayout
                           ? "w-full max-w-none rounded-none border-0 bg-transparent p-0 shadow-none"
-                          : "chat-msg-card chat-msg-card-ai w-full max-w-[92%] rounded-[1.25rem] bg-[#F2F2F2] px-3.5 py-3 text-foreground shadow-none ring-1 ring-border/40 dark:bg-muted sm:max-w-[85%]"
+                          : "chat-msg-card chat-msg-card-ai w-full max-w-[92%] rounded-[1.25rem] rounded-bl-md bg-card px-4 py-3 text-foreground shadow-[0_1px_2px_rgba(16,24,40,0.05),0_12px_28px_-16px_rgba(16,24,40,0.22)] ring-1 ring-border/50 sm:max-w-[85%]"
                         : cn(
                             "w-fit max-w-[85%] rounded-none bg-transparent p-0 shadow-none sm:max-w-[80%]",
                             // Other people's bubbles must hug their avatar on the
@@ -4013,9 +4013,9 @@ export function AllmaChat({
                             >
                               <p
                                 className={cn(
-                                  "chat-msg-card max-w-full whitespace-pre-wrap px-3.5 py-2.5 text-[15px] leading-[1.55]",
+                                  "chat-msg-card max-w-full whitespace-pre-wrap px-4 py-2.5 text-[15px] leading-[1.55]",
                                   isOwnUserMessage
-                                    ? "chat-msg-card-user rounded-[1.25rem] bg-primary text-primary-foreground shadow-sm"
+                                    ? "chat-msg-card-user rounded-[1.25rem] rounded-br-md bg-primary text-primary-foreground shadow-sm"
                                     : "rounded-[1.25rem] rounded-bl-md bg-card text-foreground shadow-[0_1px_2px_rgba(16,24,40,0.06),0_10px_24px_-12px_rgba(16,24,40,0.30)] ring-1 ring-border/50",
                                 )}
                               >
