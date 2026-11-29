@@ -1,4 +1,9 @@
-import { bookingClinicAckReply, bookingHasPreferredTime, looksLikeClinicName } from "@/lib/chat-intent";
+import {
+  bookingClinicAckReply,
+  bookingHasPreferredTime,
+  clinicNameFromBookingAsk,
+  looksLikeClinicName,
+} from "@/lib/chat-intent";
 
 export type BookingSlots = {
   clinic?: string;
@@ -72,17 +77,31 @@ function normalizePhone(text: string): string | null {
   return digits.replace(/\D/g, "").length >= 9 ? digits : null;
 }
 
+const BOOKING_START_RE = /I can book a hospital or clinic appointment|Got it — I'll use/i;
+
 /** Rebuild what the user has told us for the booking in progress, from the thread itself. */
 export function deriveBookingSlots(turns: BookingTurn[]): BookingSlots {
   let start = -1;
   for (let i = turns.length - 1; i >= 0; i--) {
-    if (turns[i].role === "assistant" && /I can book a hospital or clinic appointment/i.test(turns[i].text)) {
+    if (turns[i].role === "assistant" && BOOKING_START_RE.test(turns[i].text)) {
       start = i;
       break;
     }
   }
   const slots: BookingSlots = {};
   if (start === -1) return slots;
+
+  // The clinic ack already names the clinic ("Got it — I'll use **X**"), and
+  // the user turn that triggered it ("Book an appointment at X") names it too.
+  // Seed the slot from either, so the follow-up answers land in a flow that
+  // still knows which clinic it is booking.
+  const ackMatch = turns[start].text.match(/I'll use \*\*(.+?)\*\*/i) ?? turns[start].text.match(/I'll use (.+?)\./i);
+  if (ackMatch?.[1]) slots.clinic = ackMatch[1].trim();
+  if (!slots.clinic) {
+    const trigger = [...turns.slice(0, start)].reverse().find((entry) => entry.role === "user");
+    const named = trigger ? clinicNameFromBookingAsk(trigger.text) : null;
+    if (named) slots.clinic = named;
+  }
 
   for (let i = start + 1; i < turns.length; i++) {
     const turn = turns[i];
@@ -104,6 +123,10 @@ export function deriveBookingSlots(turns: BookingTurn[]): BookingSlots {
       continue;
     }
 
+    if (pending === "clinic") {
+      if (looksLikeClinicName(text)) slots.clinic = text.replace(/\s+/g, " ");
+      continue;
+    }
     if (pending === "name") {
       const name = cleanName(text);
       if (name) slots.patientName = name;
