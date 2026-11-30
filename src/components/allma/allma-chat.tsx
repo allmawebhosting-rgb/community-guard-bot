@@ -2255,6 +2255,27 @@ export function AllmaChat({
     if (!last || last.role !== "assistant") return;
     if (!ownReplyIdsRef.current.has(last.id)) return;
     ownReplyIdsRef.current.delete(last.id);
+    // Never stamp the error text when THIS TURN already produced a real,
+    // visible reply. A turn can end with a trailing textless assistant row
+    // (tool/data parts only) after a good reply; patching that row put a
+    // "That did not go through" bubble under an answer that did go through.
+    const rendersSomething = (m: (typeof messages)[number]) => {
+      if (assistantHasVisibleText(m.parts as Array<{ type: string; text?: string }>)) return true;
+      return (m.parts ?? []).some((part) => {
+        const type = String((part as { type?: string }).type ?? "");
+        if (!type.startsWith("tool-")) return false;
+        if (type === "tool-emergency_contact") return true;
+        return shouldShowToolOutput(
+          type,
+          (part as { output?: Record<string, unknown> }).output,
+        );
+      });
+    };
+    const lastUserIdx = messages.map((m) => m.role).lastIndexOf("user");
+    const turnHasVisibleReply = messages
+      .slice(lastUserIdx + 1)
+      .some((m) => m.role === "assistant" && rendersSomething(m));
+    if (turnHasVisibleReply) return;
     if (assistantHasVisibleText(last.parts as Array<{ type: string; text?: string }>)) return;
     const hasUsefulTool = (last.parts ?? []).some((part) => {
       const type = String((part as { type?: string }).type ?? "");
