@@ -38,6 +38,7 @@ export type WebSearchToolOutput = {
   ok?: boolean;
   answer?: string | null;
   results?: Array<{ title?: string; snippet?: string; source?: string }>;
+  images?: Array<{ title?: string; imageUrl?: string; link?: string }>;
 };
 
 /** Plain reply used when the model returns no words after a search. */
