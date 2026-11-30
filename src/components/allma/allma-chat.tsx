@@ -3794,7 +3794,7 @@ export function AllmaChat({
       ) : null}
 
       {isEmpty && visibleSosMessages.length === 0 && !sosIsActive ? (
-        <div className="min-h-0 flex-1 overflow-hidden">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           <div className="mx-auto w-full px-0 lg:px-0">
             <AssistantHero onSelect={send} />
           </div>
