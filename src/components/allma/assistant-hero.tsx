@@ -48,7 +48,7 @@ export function AssistantHero({ onSelect, className }: { onSelect: (prompt: stri
           Your intelligent companion for safety, emergencies and everyday guidance.
         </p>
 
-        <div className="mt-3 grid grid-cols-2 gap-0 lg:mt-6 lg:grid-cols-4 lg:gap-4">
+        <div className="mt-3 grid grid-cols-2 gap-3 lg:mt-6 lg:grid-cols-4 lg:gap-4">
           {suggestions.map((action, i) => {
             const m = META[action.id];
             const Icon = m?.Icon ?? Siren;
