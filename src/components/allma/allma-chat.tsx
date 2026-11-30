@@ -2232,11 +2232,29 @@ export function AllmaChat({
     if (status === "ready" || status === "error") setServerProgress([]);
   }, [status]);
 
+  // Remember which assistant messages THIS device just streamed, so the
+  // empty-reply recovery below only ever touches our own replies. It used to
+  // patch ANY last message with no visible text — including agent messages
+  // synced from a shared SOS room every few seconds — which stacked
+  // repeated "That did not go through" bubbles into the emergency
+  // conversation and under other good replies.
+  const ownReplyIdsRef = useRef<Set<string>>(new Set());
+  const prevStatusRef = useRef(status);
+  useEffect(() => {
+    const wasBusy = prevStatusRef.current === "submitted" || prevStatusRef.current === "streaming";
+    prevStatusRef.current = status;
+    if (!wasBusy || (status !== "ready" && status !== "error")) return;
+    const last = messages[messages.length - 1];
+    if (last?.role === "assistant") ownReplyIdsRef.current.add(last.id);
+  }, [messages, status]);
+
   // Recover silent/empty Allma bubbles so the user always gets a usable reply or retry.
   useEffect(() => {
     if (status !== "ready" && status !== "error") return;
     const last = messages[messages.length - 1];
     if (!last || last.role !== "assistant") return;
+    if (!ownReplyIdsRef.current.has(last.id)) return;
+    ownReplyIdsRef.current.delete(last.id);
     if (assistantHasVisibleText(last.parts as Array<{ type: string; text?: string }>)) return;
     const hasUsefulTool = (last.parts ?? []).some((part) => {
       const type = String((part as { type?: string }).type ?? "");
