@@ -3266,6 +3266,155 @@ You are coordinating this emergency from the start, not just answering questions
                 if (emergencyCard) {
                   for (const chunk of await emergencyCard.settle()) controller.enqueue(chunk as UIMessageChunk);
                 }
+                // BOOKING RESCUE: on a ready-to-run booking turn the model is
+                // forced to call book_hospital_appointment — but the gateway
+                // sometimes returns an empty turn (no tool call, no text),
+                // which left the user with a "check the booking result above"
+                // fallback and no result at all. If that happened, run the
+                // booking here, deterministically, and stream the same tool
+                // parts the client renders for a real call.
+                if (bookingReadyToRun && bookingCalls.size === 0 && !bookingOutcome) {
+                  try {
+                    const details = resolveBookingDetails(bookingSlots ?? {}, bookingProfile);
+                    const clinicName = details.clinic || "";
+                    if (clinicName) {
+                      const callId = `allma-booking-${Date.now()}`;
+                      const input = {
+                        hospital_name: clinicName,
+                        preferred_time: details.time ?? "",
+                        reason_for_visit: details.reason ?? "",
+                        patient_name: details.patientName,
+                        phone_number: details.phone,
+                      };
+                      controller.enqueue({
+                        type: "tool-input-available",
+                        toolCallId: callId,
+                        toolName: "book_hospital_appointment",
+                        input,
+                      });
+                      let output: Record<string, unknown> | null = null;
+                      if (bookingResume) {
+                        const resumed = await bookHospitalAppointment({
+                          hospital_name: clinicName,
+                          preferred_time: input.preferred_time,
+                          reason_for_visit: input.reason_for_visit,
+                          resume: { job_id: bookingResume.jobId, answer: bookingResume.answer },
+                          onProgress: (update) => emitBookingUpdate(update),
+                        });
+                        output = {
+                          ...resumed,
+                          hospital: clinicName,
+                          ok: Boolean(resumed.success),
+                          booked: Boolean(resumed.success) && resumed.status === "completed",
+                          clinic_phone: resumed.clinic_phone ?? null,
+                          clinic_email: null,
+                        };
+                      } else {
+                        const contact =
+                          details.website || details.clinicPhone
+                            ? {
+                                name: clinicName,
+                                website: details.website ?? null,
+                                phone: details.clinicPhone ?? null,
+                                address: null,
+                              }
+                            : await lookupHospitalContact(clinicName).catch(() => null);
+                        if (!contact?.website && !contact?.phone) {
+                          output = details.noClinicContact
+                            ? {
+                                status: "unavailable",
+                                hospital: clinicName,
+                                summary: `I have no website or phone number for ${clinicName}, so I cannot book there online.`,
+                                steps: [],
+                                screenshots: [],
+                                success: false,
+                                ok: false,
+                                booked: false,
+                                clinic_phone: null,
+                                clinic_email: null,
+                                preferred_time: input.preferred_time,
+                              }
+                            : {
+                                status: "needs_input",
+                                needs_input: true,
+                                field: "clinic_contact",
+                                question: clinicContactQuestion(clinicName),
+                                hospital: clinicName,
+                                summary: `I could not find an online booking page for ${clinicName}.`,
+                                steps: [],
+                                screenshots: [],
+                                success: false,
+                                ok: false,
+                                booked: false,
+                                clinic_phone: null,
+                                clinic_email: null,
+                                preferred_time: input.preferred_time,
+                              };
+                        } else {
+                          const result = await bookHospitalAppointment({
+                            hospital_name: clinicName,
+                            preferred_time: input.preferred_time,
+                            reason_for_visit: input.reason_for_visit,
+                            patient_name: input.patient_name,
+                            phone_number: input.phone_number,
+                            portal_url: contact.website || undefined,
+                            clinic_phone: contact.phone || undefined,
+                            onProgress: (update) => emitBookingUpdate(update),
+                          });
+                          output = {
+                            ...result,
+                            hospital: clinicName,
+                            ok: Boolean(result.success),
+                            booked: Boolean(result.success) && result.status === "completed",
+                            clinic_phone: result.clinic_phone || contact.phone || null,
+                            clinic_email: extractBookingEmail(result.summary) || null,
+                          };
+                          if (!output.booked) {
+                            try {
+                              const places = await lookupNearbyPlaces({
+                                latitude: sharedCoords?.latitude ?? Number.NaN,
+                                longitude: sharedCoords?.longitude ?? Number.NaN,
+                                ...(sharedCoords ? {} : { searchText: clinicName }),
+                                radiusMeters: 15_000,
+                                limit: 8,
+                                types: ["hospital", "medical_clinic", "doctor"],
+                              });
+                              const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
+                              const alternatives = places
+                                .filter((p) => {
+                                  const t = norm(p.type);
+                                  const n = norm(p.name);
+                                  return (
+                                    n !== norm(clinicName) &&
+                                    !t.includes("police") &&
+                                    !n.includes("police") &&
+                                    !t.includes("fire")
+                                  );
+                                })
+                                .slice(0, 3)
+                                .map((p) => ({
+                                  name: p.name,
+                                  phone: p.phone ?? null,
+                                  distance_km: Math.round((p.distance_m / 1000) * 10) / 10,
+                                }));
+                              if (alternatives.length) output = { ...output, alternatives };
+                            } catch {
+                              // Alternatives are a bonus; the phone fallback still stands.
+                            }
+                          }
+                        }
+                      }
+                      if (output) {
+                        controller.enqueue({ type: "tool-output-available", toolCallId: callId, output });
+                        bookingOutcome = {
+                          text: bookingOutcomeText(output as Record<string, unknown>, clinicName, input.preferred_time),
+                        };
+                      }
+                    }
+                  } catch (rescueError) {
+                    console.error("Booking rescue failed", rescueError);
+                  }
+                }
                 if (emailCardMode) {
                   // The card is the answer. If the model skipped or botched the tool call, show a
                   // deterministic draft (no recipient unless the user typed one) instead of plain text.
