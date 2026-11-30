@@ -745,8 +745,8 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
         )}
       >
         {/* Mobile-only header */}
-        <header className={cn("app-mobile-header no-print sticky top-0 z-30 border-b border-border/50 bg-background/95 backdrop-blur-xl lg:hidden", activeSos && "sos-header-active border-destructive/40")}>
-          <div className={cn("mx-auto grid w-full max-w-2xl grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-3 sm:gap-3 sm:px-4", activeSos ? "min-h-16 py-1.5" : "h-16")}>
+        <header className={cn("app-mobile-header no-print sticky top-0 z-30 bg-background/55 backdrop-blur-xl lg:hidden", activeSos && "sos-header-active border-b border-destructive/40")}>
+          <div className={cn("mx-auto grid w-full max-w-2xl grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-3 sm:gap-3 sm:px-4", activeSos ? "min-h-16 py-1.5" : "min-h-[76px] py-1.5")}>
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
@@ -756,15 +756,12 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
               <Menu className="h-[18px] w-[18px]" />
             </button>
 
-            {activeSos ? <SosHeaderStatus sos={activeSos} /> : <div className="flex min-w-0 items-center justify-center gap-2.5">
+            {activeSos ? <SosHeaderStatus sos={activeSos} /> : <div className="flex min-w-0 flex-col items-center justify-center gap-1">
               <MascotAvatar className="h-11 w-11" />
-              <div className="min-w-0 leading-tight">
-                <p className="truncate text-[16px] font-bold">{title ?? "Allma Safety AI"}</p>
-                <p className="flex items-center gap-1.5 text-[12px] text-chat-accent">
-                  <span className="online-pulse inline-block h-2 w-2 rounded-full bg-success" />{" "}
-                  Online
-                </p>
-              </div>
+              <p className="flex max-w-full items-center gap-1.5 text-[13px] font-bold leading-none">
+                <span className="truncate">{title ?? "Allma"}</span>
+                <span className="online-pulse inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-success" />
+              </p>
             </div>}
 
             {isChat ? (
