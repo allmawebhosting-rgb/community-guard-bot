@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   Bell,
@@ -31,6 +31,7 @@ import { BackgroundCallPrompt } from "@/components/allma/calls/background-call-p
 import { SosButton } from "@/components/allma/sos-button";
 import { SosHeaderStatus } from "@/components/allma/sos-header-status";
 import { useActiveSos } from "@/lib/sos-active";
+import { getAgentActivity, subscribeAgentActivity } from "@/lib/agent-activity";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { useTheme } from "@/lib/theme";
@@ -593,6 +594,7 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
   const { isAuthenticated } = useAuth();
   const isChat = pathname === "/" || pathname === "/chat" || pathname.startsWith("/chat/");
   const activeSos = useActiveSos();
+  const activity = useSyncExternalStore(subscribeAgentActivity, getAgentActivity, getAgentActivity);
 
 
   useEffect(() => {
@@ -745,8 +747,8 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
         )}
       >
         {/* Mobile-only header */}
-        <header className={cn("app-mobile-header no-print sticky top-0 z-30 bg-background/55 backdrop-blur-xl lg:hidden", activeSos && "sos-header-active border-b border-destructive/40")}>
-          <div className={cn("mx-auto grid w-full max-w-2xl grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-3 sm:gap-3 sm:px-4", activeSos ? "min-h-16 py-1.5" : "min-h-[76px] py-1.5")}>
+        <header className={cn("app-mobile-header no-print sticky top-0 z-30 bg-gradient-to-b from-background via-background/85 to-transparent lg:hidden", activeSos && "sos-header-active border-b border-destructive/40")}>
+          <div className={cn("mx-auto grid w-full max-w-2xl grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-3 sm:gap-3 sm:px-4", activeSos ? "min-h-16 py-1.5" : isChat ? "min-h-[92px] py-1.5" : "min-h-[76px] py-1.5")}>
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
@@ -756,7 +758,25 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
               <Menu className="h-[18px] w-[18px]" />
             </button>
 
-            {activeSos ? <SosHeaderStatus sos={activeSos} /> : <div className="flex min-w-0 flex-col items-center justify-center gap-1">
+            {activeSos ? <SosHeaderStatus sos={activeSos} /> : isChat ? <div className="flex min-w-0 flex-col items-center justify-center gap-0.5">
+              <MascotAvatar bare className="h-11 w-11" />
+              <p className="text-[13px] font-bold leading-tight">Allma</p>
+              {activity ? (
+                <p className="flex max-w-full items-center gap-1.5 text-[11px] font-semibold leading-tight text-chat-accent" role="status" aria-live="polite">
+                  <span className="flex shrink-0 items-center gap-[3px]" aria-hidden>
+                    <span className="h-1 w-1 animate-bounce rounded-full bg-current" style={{ animationDelay: "0ms" }} />
+                    <span className="h-1 w-1 animate-bounce rounded-full bg-current" style={{ animationDelay: "150ms" }} />
+                    <span className="h-1 w-1 animate-bounce rounded-full bg-current" style={{ animationDelay: "300ms" }} />
+                  </span>
+                  <span className="truncate">{activity}</span>
+                </p>
+              ) : (
+                <p className="flex items-center gap-1.5 text-[11px] leading-tight text-muted-foreground">
+                  <span className="online-pulse inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-success" />
+                  Online
+                </p>
+              )}
+            </div> : <div className="flex min-w-0 flex-col items-center justify-center gap-1">
               <MascotAvatar className="h-11 w-11" />
               <p className="flex max-w-full items-center gap-1.5 text-[13px] font-bold leading-none">
                 <span className="truncate">{title ?? "Allma"}</span>
@@ -783,7 +803,7 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
               <span className="text-[13px] font-semibold text-foreground/80">
                 {title ?? "Allma Safety AI"}
               </span>
-              <span className="text-[12px] text-muted-foreground">— Online & ready</span>
+              <span className="text-[12px] text-muted-foreground">— {activity ?? "Online & ready"}</span>
             </div>}
             <div className="flex items-center gap-3 text-[12px] text-muted-foreground">
               <span className="flex items-center gap-1.5 rounded-full border border-border/50 bg-card/50 px-3 py-1">
