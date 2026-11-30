@@ -635,6 +635,7 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
     };
     const update = () => {
       root.style.setProperty("--app-h", `${Math.round(vv.height)}px`);
+      root.classList.toggle("kb-open", isEditing());
       if (isEditing()) {
         // While typing, iOS pans the visible screen up over the page. Follow
         // the pan so the shell stays on the visible screen and the composer
@@ -659,25 +660,63 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
         if (Math.abs(next - currentTop) > 1) setTop(next);
       }
     };
+    // Keep the conversation glued to its latest message when the keyboard
+    // opens — the native-chat behaviour. Armed only when the composer (a
+    // TEXTAREA) takes focus while the list is already near the bottom, so
+    // someone reading older messages is never yanked down.
+    let glueArmed = false;
+    const findScroller = (): HTMLElement | null => {
+      const canvas = document.querySelector(".chat-canvas");
+      if (!canvas) return null;
+      let best: HTMLElement | null = null;
+      canvas.querySelectorAll<HTMLElement>(".overflow-y-auto").forEach((el) => {
+        if (el.clientHeight > 100 && el.scrollHeight > el.clientHeight + 40) {
+          if (!best || el.scrollHeight > best.scrollHeight) best = el;
+        }
+      });
+      return best;
+    };
+    const armGlue = (e: FocusEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (!t || t.tagName !== "TEXTAREA") {
+        glueArmed = false;
+        return;
+      }
+      const scroller = findScroller();
+      glueArmed =
+        !!scroller &&
+        scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 180;
+    };
+    const glue = () => {
+      if (!glueArmed || !isEditing()) return;
+      const scroller = findScroller();
+      if (scroller) scroller.scrollTop = scroller.scrollHeight;
+    };
+    const onFocusIn = (e: FocusEvent) => {
+      armGlue(e);
+      updateSettled();
+    };
     const updateSettled = () => {
       update();
       window.clearTimeout(settleTimer);
       settleTimer = window.setTimeout(() => {
         update();
         correct();
+        glue();
       }, 400);
     };
     update();
     vv.addEventListener("resize", updateSettled);
     vv.addEventListener("scroll", update);
-    window.addEventListener("focusin", updateSettled);
+    window.addEventListener("focusin", onFocusIn);
     window.addEventListener("focusout", updateSettled);
     return () => {
       vv.removeEventListener("resize", updateSettled);
       vv.removeEventListener("scroll", update);
-      window.removeEventListener("focusin", updateSettled);
+      window.removeEventListener("focusin", onFocusIn);
       window.removeEventListener("focusout", updateSettled);
       window.clearTimeout(settleTimer);
+      root.classList.remove("kb-open");
       root.style.removeProperty("--app-h");
       root.style.removeProperty("--app-top");
     };
