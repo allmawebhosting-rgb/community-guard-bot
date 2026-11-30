@@ -2907,6 +2907,11 @@ You are coordinating this emergency from the start, not just answering questions
                     source: item.source,
                     published: item.publishedDate ?? null,
                   })),
+                  images: (found.images ?? []).map((item) => ({
+                    title: item.title,
+                    imageUrl: item.imageUrl,
+                    link: item.link,
+                  })),
                 };
                 webSearchOutput = output;
                 return output;
