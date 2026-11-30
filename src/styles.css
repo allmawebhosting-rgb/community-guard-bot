@@ -737,6 +737,12 @@
     padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
   }
 }
+/* While the keyboard is open, the home-indicator inset is covered by the
+   keyboard itself — collapse the dock's bottom padding so no white strip
+   sits between the composer and the keyboard. */
+html.kb-open .chat-composer-dock {
+  padding-bottom: 0.5rem;
+}
 
 /* Ori-style floating voice call bar */
 .voice-call-bar {
