@@ -65,6 +65,26 @@ const QUESTION_START =
 const CANCEL_RE =
   /\b(false alarm|never ?mind|not an emergency|cancel( that)?|i'?m (fine|ok|okay|safe now)|all (is )?(fine|good|well))\b/i;
 
+/**
+ * Replies that are clearly NOT an answer to the location question — gratitude,
+ * acknowledgements, closings, "I don't know", or a question back. Treating one
+ * of these as a typed town ("Thank you" -> unmappable place) escalated the
+ * emergency straight to an auto-started SOS, which must never happen.
+ */
+const NOT_A_PLACE_RE =
+  /^\s*(thank(s| you)?|thx|webale( nyo)?|asante( sana)?|ok(ay)?|yes|yeah|yep|no(pe)?|fine|alright|sure|great|good|noted|understood|got it|i see|oh|bye|goodbye|that'?s all|nothing else|i'?m done)(\s+(so much|very much|a lot))?\s*[!.]*\s*$/i;
+const DONT_KNOW_RE =
+  /\b(don'?t know|do not know|not sure|no idea|can'?t share|won'?t share|no location)\b/i;
+
+export function isNotAPlaceAnswer(text: string): boolean {
+  const t = text.trim();
+  if (!t) return true;
+  if (NOT_A_PLACE_RE.test(t) || DONT_KNOW_RE.test(t)) return true;
+  // A question back ("Why do you need it?") is not a place answer either.
+  if (t.includes("?") && QUESTION_START.test(t)) return true;
+  return false;
+}
+
 const HELP_CALL = [
   /^\s*(please\s+)?(someone\s+)?help(\s+(me|us))?(\s+(please|now|quickly|fast))?\s*[!.]*\s*$/i,
   /^\s*(i|we)\s+need\s+(urgent\s+|emergency\s+)?(help|an ambulance|the police)(\s+(now|urgently|please|quickly|fast))?\s*[!.]*\s*$/i,
@@ -164,7 +184,12 @@ export function classifySafety(
   if (continued) {
     return { level: "urgent", incident: continued, kind: continued.marker, reason: "followup", reportText: text };
   }
-  if (opts.lastAssistantText && LOCATION_ASK_RE.test(opts.lastAssistantText) && !CANCEL_RE.test(text)) {
+  if (
+    opts.lastAssistantText &&
+    LOCATION_ASK_RE.test(opts.lastAssistantText) &&
+    !CANCEL_RE.test(text) &&
+    !isNotAPlaceAnswer(text)
+  ) {
     for (const earlier of [...(opts.priorUserTexts ?? [])].reverse()) {
       const prior = baseAssessment(earlier);
       if (prior.level === "emergency") return { ...prior, reason: "sticky" };
