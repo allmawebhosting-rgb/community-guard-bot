@@ -50,15 +50,15 @@ function useCanSeePolice() {
 
 type TabPath = "/chat" | "/alerts" | "/reports" | "/safety-network" | "/profile" | "/calls" | "/lost-found" | "/blog";
 
-const NAV_ITEMS: { label: string; to: TabPath; icon: typeof Home }[] = [
-  { label: "Home", to: "/chat", icon: Home },
-  { label: "Alerts", to: "/alerts", icon: Bell },
-  { label: "Reports", to: "/reports", icon: FileText },
-  { label: "Safety Network", to: "/safety-network", icon: Users },
-  { label: "Profile", to: "/profile", icon: UserRound },
-  { label: "Emergency calls", to: "/calls", icon: PhoneCall },
-  { label: "Lost & Found", to: "/lost-found", icon: PackageSearch },
-  { label: "Safety Journal", to: "/blog", icon: BookOpen },
+const NAV_ITEMS: { label: string; desc: string; tone: string; to: TabPath; icon: typeof Home }[] = [
+  { label: "Home", desc: "Chat with Allma", tone: "bg-chat-user text-chat-accent", to: "/chat", icon: Home },
+  { label: "Alerts", desc: "Community safety alerts", tone: "bg-amber-500/12 text-amber-600", to: "/alerts", icon: Bell },
+  { label: "Reports", desc: "Your reports & cases", tone: "bg-primary/10 text-primary", to: "/reports", icon: FileText },
+  { label: "Safety Network", desc: "Your emergency contacts", tone: "bg-destructive/10 text-destructive", to: "/safety-network", icon: Users },
+  { label: "Profile", desc: "Account & settings", tone: "bg-sky-500/12 text-sky-600", to: "/profile", icon: UserRound },
+  { label: "Emergency calls", desc: "Call history", tone: "bg-destructive/10 text-destructive", to: "/calls", icon: PhoneCall },
+  { label: "Lost & Found", desc: "Lost and found items", tone: "bg-orange-500/12 text-orange-600", to: "/lost-found", icon: PackageSearch },
+  { label: "Safety Journal", desc: "Stories & safety tips", tone: "bg-emerald-500/12 text-emerald-600", to: "/blog", icon: BookOpen },
 ];
 
 /* ─── Desktop Sidebar ──────────────────────────────────────────────────── */
@@ -385,7 +385,7 @@ function SideDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
               </div>
 
               {isAuthenticated ? (
-                <div className="relative mt-4 flex items-center gap-3 rounded-2xl border border-border/60 bg-card/80 px-3 py-2.5">
+                <div className="relative mt-4 flex items-center gap-3 rounded-2xl border border-border/60 bg-card px-3 py-2.5 shadow-soft">
                   <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary to-primary-glow text-[11px] font-bold text-primary-foreground">
                     {initials || "A"}
                   </span>
@@ -453,15 +453,18 @@ function SideDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
                       to={item.to}
                       onClick={onClose}
                       className={cn(
-                        "flex items-center gap-3 rounded-2xl px-2 py-2.5 transition-colors hover:bg-accent",
+                        "flex items-center gap-3 rounded-2xl px-2 py-2 transition-colors hover:bg-accent",
                         active ? "bg-primary/10 text-primary" : "text-foreground",
                       )}
                     >
-                      <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/12">
-                        <Icon className="h-4 w-4 text-primary" />
+                      <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-2xl", item.tone)}>
+                        <Icon className="h-[18px] w-[18px]" />
                       </span>
-                      <span className="flex-1 text-[13px] font-medium">{item.label}</span>
-                      <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/50" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-semibold leading-tight">{item.label}</span>
+                        <span className="block truncate text-[11px] leading-tight text-muted-foreground">{item.desc}</span>
+                      </span>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50" />
                     </Link>
                   );
                 })}
@@ -476,11 +479,14 @@ function SideDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
                       : "text-foreground",
                   )}
                 >
-                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/12">
-                    <Shield className="h-4 w-4 text-primary" />
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-slate-500/12 text-slate-600">
+                    <Shield className="h-[18px] w-[18px]" />
                   </span>
-                  <span className="flex-1 text-[13px] font-medium">Police command</span>
-                  <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/50" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold leading-tight">Police command</span>
+                    <span className="block truncate text-[11px] leading-tight text-muted-foreground">Officer console</span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50" />
                 </Link>
 )}
                 <Link
@@ -488,11 +494,14 @@ function SideDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
                   onClick={onClose}
                   className="flex items-center gap-3 rounded-2xl px-2 py-2.5 hover:bg-accent"
                 >
-                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/12">
-                    <MapPin className="h-4 w-4 text-primary" />
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-teal-500/12 text-teal-600">
+                    <MapPin className="h-[18px] w-[18px]" />
                   </span>
-                  <span className="flex-1 text-[13px] font-medium">Nearby help</span>
-                  <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/50" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold leading-tight">Nearby help</span>
+                    <span className="block truncate text-[11px] leading-tight text-muted-foreground">Clinics, police & more near you</span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50" />
                 </Link>
                 
                 <Link
@@ -503,29 +512,35 @@ function SideDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
                     pathname === "/responder" ? "bg-primary/10 text-primary" : "text-foreground",
                   )}
                 >
-                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/12">
-                    <Users className="h-4 w-4 text-primary" />
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-indigo-500/12 text-indigo-600">
+                    <Users className="h-[18px] w-[18px]" />
                   </span>
-                  <span className="flex-1 text-[13px] font-medium">Community responder</span>
-                  <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/50" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold leading-tight">Community responder</span>
+                    <span className="block truncate text-[11px] leading-tight text-muted-foreground">Help people near you</span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50" />
                 </Link>
+                <p className="px-2 pb-1 pt-4 text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
+                  Quick actions
+                </p>
                 {QUICK_ACTIONS.map((action) => (
                   <button
                     key={action.id}
                     type="button"
                     onClick={() => startPrompt(action.prompt)}
-                    className="flex w-full items-center gap-3 rounded-2xl px-2 py-2.5 text-left transition-colors hover:bg-accent"
+                    className="flex w-full items-center gap-3 rounded-2xl px-2 py-2 text-left transition-colors hover:bg-accent"
                   >
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-card text-base">
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl border border-border/60 bg-card text-lg shadow-sm">
                       {action.emoji}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] font-medium">{action.label}</span>
-                      <span className="block truncate text-[11px] text-muted-foreground">
+                      <span className="block truncate text-sm font-semibold leading-tight">{action.label}</span>
+                      <span className="block truncate text-[11px] leading-tight text-muted-foreground">
                         {action.description}
                       </span>
                     </span>
-                    <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/50" />
+                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50" />
                   </button>
                 ))}
               </nav>
