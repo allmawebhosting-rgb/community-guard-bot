@@ -41,17 +41,53 @@ export type WebSearchToolOutput = {
   images?: Array<{ title?: string; imageUrl?: string; link?: string }>;
 };
 
+/** Turns a raw search snippet into one plain sentence: trim, capitalise, end with a full stop. */
+function asSentence(snippet: string): string {
+  let s = snippet.replace(/\s+/g, " ").trim();
+  s = s.replace(/(?:\.\.\.|…)\s*$/u, "").trim();
+  s = s.replace(/[\s,;:–—-]+$/u, "").trim();
+  if (!s) return "";
+  s = s.charAt(0).toUpperCase() + s.slice(1);
+  if (!/[.!?]["')\]]?$/.test(s)) s += ".";
+  return s;
+}
+
+/** Rough near-duplicate check: two snippets sharing most of their words. */
+function nearDuplicate(a: string, b: string): boolean {
+  const words = (value: string) =>
+    new Set(
+      value
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, " ")
+        .split(/\s+/)
+        .filter((w) => w.length > 2),
+    );
+  const wa = words(a);
+  const wb = words(b);
+  if (!wa.size || !wb.size) return false;
+  let shared = 0;
+  for (const w of wa) if (wb.has(w)) shared += 1;
+  return shared / Math.min(wa.size, wb.size) > 0.6;
+}
+
 /** Plain reply used when the model returns no words after a search. */
 export function searchFallbackText(output: WebSearchToolOutput | null): string {
   if (!output || output.ok === false) {
     return "I could not reach live search just now, so I will not guess. Please try again in a moment, or check the official source directly for anything time-sensitive.";
   }
+  // The search answer already stands on its own; the source rows under the
+  // message name the sources, so no attribution line is added to the text.
   const lead = output.answer?.trim();
-  const lines = (output.results ?? [])
-    .filter((item) => item.snippet?.trim())
-    .slice(0, 2)
-    .map((item) => `According to ${item.source || "one source"}: ${item.snippet!.trim()}`);
-  if (lead) return [lead, ...lines.slice(0, 1)].join(" ");
-  if (lines.length) return lines.join(" ");
-  return "I searched but did not find anything reliable on that. Try rephrasing, or check the official source directly.";
+  if (lead) return lead;
+  const snippets = (output.results ?? [])
+    .map((item) => item.snippet?.trim() ?? "")
+    .filter(Boolean)
+    .slice(0, 2);
+  if (!snippets.length) {
+    return "I searched but did not find anything reliable on that. Try rephrasing, or check the official source directly.";
+  }
+  const first = asSentence(snippets[0]);
+  const second =
+    snippets[1] && !nearDuplicate(snippets[0], snippets[1]) ? asSentence(snippets[1]) : "";
+  return [first, second].filter(Boolean).join(" ");
 }
