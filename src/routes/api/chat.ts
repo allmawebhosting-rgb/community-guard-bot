@@ -81,6 +81,7 @@ import { z } from "zod";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import {
+  ALLMA_CONTINUITY_BLOCK,
   ALLMA_CORE_PROMPT,
   ALLMA_LOCATION_BLOCK,
   ALLMA_MEMORY_BLOCK,
@@ -1613,6 +1614,7 @@ You are coordinating this emergency from the start, not just answering questions
 - If a task is already underway (a booking, a report, finding help, an email), pick it up where it stopped and move it forward. Do not restart it from the first step.
 - Only treat a message as a new topic when the user clearly changes the subject.`,
           ALLMA_CORE_PROMPT,
+          ALLMA_CONTINUITY_BLOCK,
         ];
         if (
           isFirstTurn &&
