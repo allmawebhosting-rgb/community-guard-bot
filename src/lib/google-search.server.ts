@@ -11,9 +11,18 @@ export interface SearchResultItem {
   publishedDate?: string;
 }
 
+export interface SearchImageItem {
+  title: string;
+  /** Display URL (provider thumbnail — reliable to hotlink, unlike originals). */
+  imageUrl: string;
+  /** Page the image belongs to; tapping the image opens it. */
+  link: string;
+}
+
 export interface SearchResponse {
   query: string;
   results: SearchResultItem[];
+  images?: SearchImageItem[];
   answerBox?: string;
   success: boolean;
   error?: string;
@@ -79,6 +88,33 @@ export function normalizeResults(rows: unknown[], limit: number): SearchResultIt
 async function viaSerper(query: string, num: number, gl: string): Promise<SearchResponse | null> {
   const key = runtimeEnv("SERPER_API_KEY");
   if (!key) return null;
+  // Images ride along best-effort: a failed or slow image search must never
+  // sink the text results, so it runs in parallel under its own timeout.
+  const imagesPromise = (async (): Promise<SearchImageItem[]> => {
+    try {
+      const res = await fetch("https://google.serper.dev/images", {
+        method: "POST",
+        headers: { "X-API-KEY": key, "Content-Type": "application/json" },
+        body: JSON.stringify({ q: query, num: 4, gl }),
+        signal: AbortSignal.timeout(6_000),
+      });
+      if (!res.ok) return [];
+      const data = (await res.json()) as { images?: unknown[] };
+      const out: SearchImageItem[] = [];
+      for (const row of data.images ?? []) {
+        if (!row || typeof row !== "object") continue;
+        const item = row as Record<string, unknown>;
+        const imageUrl = clean(item.thumbnailUrl ?? item.imageUrl, 900);
+        const link = clean(item.link, 600);
+        if (!imageUrl.startsWith("https://") || !hostOf(link)) continue;
+        out.push({ title: clean(item.title, 120), imageUrl, link });
+        if (out.length >= 4) break;
+      }
+      return out;
+    } catch {
+      return [];
+    }
+  })();
   try {
     const res = await fetch("https://google.serper.dev/search", {
       method: "POST",
@@ -94,9 +130,11 @@ async function viaSerper(query: string, num: number, gl: string): Promise<Search
       organic?: unknown[];
       answerBox?: { answer?: string; snippet?: string };
     };
+    const images = await imagesPromise;
     return {
       query,
       results: normalizeResults(data.organic ?? [], num),
+      images: images.length ? images : undefined,
       answerBox: clean(data.answerBox?.answer ?? data.answerBox?.snippet, 400) || undefined,
       success: true,
     };
