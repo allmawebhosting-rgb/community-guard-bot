@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   Bell,
@@ -605,46 +605,75 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
     };
   }, [isChat]);
 
-  // Keep the chat shell exactly as tall as the *visible* viewport. iOS Safari
-  // does not shrink 100dvh when the keyboard opens and leaves the layout
-  // panned after it closes, which stranded the composer mid-screen with a
-  // blank gap below it. Tracking visualViewport keeps the composer docked
-  // above the keyboard and back at the bottom when the keyboard closes.
+  // Keep the chat shell exactly as tall as the *visible* viewport and pinned
+  // to its top. iOS Safari does not shrink 100dvh when the keyboard opens.
+  // The shell is positioned with `top`, not a transform — a transformed
+  // ancestor also breaks fixed-position children like the drawer. How a
+  // fixed element tracks the visible viewport differs between iOS versions:
+  // some pan the layout viewport (a fixed shell is left behind), others keep
+  // fixed elements glued to the visible screen (adding the pan offset again
+  // then double-counts it and pushes the shell down — a band at the top and
+  // the content sunk behind the keyboard). So after every settle we measure
+  // the shell's real on-screen position and correct --app-top by the error:
+  // the shell ends up flush with the visible top either way, with the
+  // content lifted right above the keyboard.
+  const shellRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (!isChat) return;
     const vv = window.visualViewport;
     if (!vv) return;
     const root = document.documentElement;
     let settleTimer: number | undefined;
-    const update = () => {
+    let currentTop = 0;
+    const setTop = (px: number) => {
+      currentTop = px;
+      root.style.setProperty("--app-top", `${Math.round(px)}px`);
+    };
+    const isEditing = () => {
       const ae = document.activeElement as HTMLElement | null;
-      const editing =
-        !!ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA" || ae.isContentEditable);
+      return !!ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA" || ae.isContentEditable);
+    };
+    const update = () => {
       root.style.setProperty("--app-h", `${Math.round(vv.height)}px`);
-      if (editing) {
+      if (isEditing()) {
         // While typing, iOS pans the visible screen up over the page. Follow
         // the pan so the shell stays on the visible screen and the composer
         // stays docked above the keyboard instead of jumping into the sky.
-        root.style.setProperty("--app-top", `${Math.round(vv.offsetTop)}px`);
+        setTop(vv.offsetTop);
       } else {
         // No keyboard: the shell belongs at the very top. Force any leftover
         // pan back to zero so the layout can never stay displaced.
-        root.style.setProperty("--app-top", "0px");
+        setTop(0);
         if (window.scrollY > 0) window.scrollTo(0, 0);
+      }
+    };
+    const correct = () => {
+      // Only meaningful while the keyboard is up: nudge --app-top so the
+      // shell's measured top lands exactly on the visible viewport top.
+      if (!isEditing()) return;
+      const shell = shellRef.current;
+      if (!shell) return;
+      const drift = shell.getBoundingClientRect().top;
+      if (Math.abs(drift) > 2) {
+        const next = Math.min(900, Math.max(-400, currentTop - drift));
+        if (Math.abs(next - currentTop) > 1) setTop(next);
       }
     };
     const updateSettled = () => {
       update();
       window.clearTimeout(settleTimer);
-      settleTimer = window.setTimeout(update, 400);
+      settleTimer = window.setTimeout(() => {
+        update();
+        correct();
+      }, 400);
     };
     update();
-    vv.addEventListener("resize", update);
+    vv.addEventListener("resize", updateSettled);
     vv.addEventListener("scroll", update);
     window.addEventListener("focusin", updateSettled);
     window.addEventListener("focusout", updateSettled);
     return () => {
-      vv.removeEventListener("resize", update);
+      vv.removeEventListener("resize", updateSettled);
       vv.removeEventListener("scroll", update);
       window.removeEventListener("focusin", updateSettled);
       window.removeEventListener("focusout", updateSettled);
@@ -656,10 +685,11 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
 
   return (
     <div
+      ref={shellRef}
       className={cn(
         "flex w-full min-w-0 overflow-x-hidden bg-background",
         isChat
-          ? "fixed inset-x-0 top-0 h-[var(--app-h,100dvh)] max-h-[var(--app-h,100dvh)] overflow-hidden [overflow:clip] [transform:translateY(var(--app-top,0px))]"
+          ? "fixed inset-x-0 top-[var(--app-top,0px)] h-[var(--app-h,100dvh)] max-h-[var(--app-h,100dvh)] overflow-hidden [overflow:clip]"
           : "relative min-h-[100dvh]",
       )}
     >
