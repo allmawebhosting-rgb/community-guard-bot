@@ -35,12 +35,15 @@ export function Mascot({
   );
 }
 
-/** Small circular mascot avatar used in the header and chat bubbles. */
-export function MascotAvatar({ className }: { className?: string }) {
+/** Small circular mascot avatar used in the header and chat bubbles.
+ * `bare` drops the gold ring and tinted disc so the robot floats clean —
+ * used by the chat header, where the avatar sits straight on the page. */
+export function MascotAvatar({ className, bare = false }: { className?: string; bare?: boolean }) {
   return (
     <span
       className={cn(
-        "relative grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full border border-gold/40 bg-gradient-to-b from-primary/25 to-background",
+        "relative grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full",
+        !bare && "border border-gold/40 bg-gradient-to-b from-primary/25 to-background",
         className,
       )}
     >
