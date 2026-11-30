@@ -2895,15 +2895,37 @@ export function AllmaChat({
     streamedAssistantIds.current.add(lastMsg.id);
   }
   const timelineItems = useMemo<TimelineItem[]>(() => {
-    const chatItems: TimelineItem[] = messages.map((message, msgIndex) => {
-      const createdAt = (message as UIMessage & { createdAt?: string | Date }).createdAt;
-      return {
-        kind: "chat",
-        message,
-        msgIndex,
-        timestamp: createdAt ? new Date(createdAt).getTime() : Date.now() + msgIndex,
-      };
-    });
+    // A saved assistant message that renders literally nothing (no text, no
+    // tool card, no data part — e.g. a trailing empty row saved after a
+    // booking or email turn) shows as a small empty bubble under a good
+    // reply. Hide those; keep anything with real content and keep the
+    // in-flight message while a reply is still streaming.
+    const isBlankAssistant = (message: UIMessage) => {
+      if (message.role !== "assistant") return false;
+      return (message.parts ?? []).every((part) => {
+        const type = String((part as { type?: string }).type ?? "");
+        if (type === "step-start") return true;
+        if (type === "text" || type === "reasoning") {
+          return !String((part as { text?: string }).text ?? "").trim();
+        }
+        return false;
+      });
+    };
+    const chatItems: TimelineItem[] = messages
+      .map((message, msgIndex) => ({ message, msgIndex }))
+      .filter(({ message, msgIndex }) => {
+        if (!isBlankAssistant(message)) return true;
+        return busy && msgIndex === messages.length - 1;
+      })
+      .map(({ message, msgIndex }) => {
+        const createdAt = (message as UIMessage & { createdAt?: string | Date }).createdAt;
+        return {
+          kind: "chat",
+          message,
+          msgIndex,
+          timestamp: createdAt ? new Date(createdAt).getTime() : Date.now() + msgIndex,
+        } as TimelineItem;
+      });
     const sosItems: TimelineItem[] = visibleSosMessages.map((message) => ({
       kind: "sos",
       message,
