@@ -11,6 +11,22 @@ const RINGING = ["queued", "initiating", "calling", "ringing"];
 const fmt = (s: number) =>
   `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 
+/** The "agent is on it" line shown while an SOS is live: three bouncing dots
+ * plus the label, so everyone in the room can see Allma is actively working —
+ * the same kind of working indicator the user sees from their assistant. */
+function WorkingLine() {
+  return (
+    <p className="mt-0.5 flex items-center gap-1.5 text-[11px] font-semibold text-chat-accent">
+      <span className="flex items-center gap-[3px]" aria-hidden>
+        <span className="h-1 w-1 animate-bounce rounded-full bg-current" style={{ animationDelay: "0ms" }} />
+        <span className="h-1 w-1 animate-bounce rounded-full bg-current" style={{ animationDelay: "150ms" }} />
+        <span className="h-1 w-1 animate-bounce rounded-full bg-current" style={{ animationDelay: "300ms" }} />
+      </span>
+      Allma is working
+    </p>
+  );
+}
+
 /** Replaces the logo/title area of the header while an SOS is active. Every status comes from real call rows. */
 export function SosHeaderStatus({ sos }: { sos: ActiveSos }) {
   if (sos.ended) return <SosEndedStatus sos={sos} />;
@@ -68,6 +84,7 @@ function SosLiveHeaderStatus({ sos }: { sos: ActiveSos }) {
             <span className="h-1.5 w-1.5 rounded-full bg-success" /> Connected · {fmt(call.seconds)}
             {locationSuffix}
           </p>
+          <WorkingLine />
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <button
@@ -162,6 +179,7 @@ function SosLiveHeaderStatus({ sos }: { sos: ActiveSos }) {
           {callLine}
           {locationSuffix}
         </p>
+        <WorkingLine />
       </div>
     </div>
   );
