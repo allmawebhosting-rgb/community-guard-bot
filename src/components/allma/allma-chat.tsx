@@ -122,6 +122,7 @@ import {
   type ChatProgressStep,
   type ChatProgressStepId,
 } from "@/lib/chat-progress";
+import { setAgentActivity } from "@/lib/agent-activity";
 import {
   DISTANCE_UNAVAILABLE_LABEL,
   applyFacilityDistances,
@@ -3207,6 +3208,40 @@ export function AllmaChat({
     findFacilities: findFacilitiesProgress(streamingParts),
     bookingActive: Boolean(bookingLiveProgress || bookingToolRunning),
   });
+
+  // Mirror the live activity into the app header, Muse-app style: while a
+  // reply is being produced the header shows what Allma is doing right now
+  // (searching, booking, writing…), and goes back to "Online" when idle.
+  const headerActivity = (() => {
+    if (!busy) return null;
+    if (bookingLiveProgress) return bookingLiveProgress.summary;
+    const runningTool = (streamingParts ?? []).find(
+      (p) => p.type.startsWith("tool-") && p.state !== "output-available" && p.state !== "output-error",
+    );
+    if (runningTool) {
+      const toolBusyLabels: Record<string, string> = {
+        "tool-web_search": "Searching Google…",
+        "tool-find_facilities": "Searching the directory…",
+        "tool-search_safety_resources": "Searching the directory…",
+        "tool-location_intelligence": "Searching the directory…",
+        "tool-draft_email": "Writing your email draft…",
+        "tool-book_hospital_appointment": "Booking your appointment…",
+        "tool-create_report": "Filing your report…",
+        "tool-send_incident_email": "Sending email…",
+        "tool-prepare_emergency_dispatch": "Preparing emergency call…",
+      };
+      const label = toolBusyLabels[runningTool.type];
+      if (label) return label;
+    }
+    if (assistantHasVisibleText(streamingParts)) return "Writing your answer…";
+    const activeStep = progressSteps?.find((s) => s.state === "active");
+    if (activeStep) return `${activeStep.label}…`;
+    return "Thinking…";
+  })();
+  useEffect(() => {
+    setAgentActivity(headerActivity);
+  }, [headerActivity]);
+  useEffect(() => () => setAgentActivity(null), []);
 
   // If the user opened with a concrete request, drop any "I'm Allma Safety AI"
   // lead-in from replies so the answer starts on topic.
