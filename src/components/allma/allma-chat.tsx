@@ -2905,8 +2905,32 @@ export function AllmaChat({
       return (message.parts ?? []).every((part) => {
         const type = String((part as { type?: string }).type ?? "");
         if (type === "step-start") return true;
-        if (type === "text" || type === "reasoning") {
+        // Streamed data parts never render inside the bubble.
+        if (type.startsWith("data-")) return true;
+        if (type === "text") {
+          // A text part holding only markers (or nothing) renders no bubble
+          // content — the raw string is not what counts, the parsed result is.
+          const parsed = parseAllmaMarkers(String((part as { text?: string }).text ?? ""));
+          return (
+            !parsed.text.trim() &&
+            !parsed.flow &&
+            !parsed.media &&
+            !parsed.emergency &&
+            parsed.suggestions.length === 0
+          );
+        }
+        if (type === "reasoning") {
           return !String((part as { text?: string }).text ?? "").trim();
+        }
+        if (type.startsWith("tool-")) {
+          const state = (part as { state?: string }).state;
+          // A tool still running renders its progress card — keep it.
+          if (state && state !== "output-available" && state !== "output-error") return false;
+          // The same test the tool-card renderer itself uses.
+          return !shouldShowToolOutput(
+            type,
+            (part as { output?: Record<string, unknown> }).output,
+          );
         }
         return false;
       });
