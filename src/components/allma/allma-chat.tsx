@@ -172,7 +172,13 @@ import {
 import { buildSosParticipantStrip, participantConnectionLabel } from "@/lib/sos-participants";
 import { runSosInlineCallAction, useSosInlineCall } from "@/lib/sos-inline-call";
 import { peekActiveChatThread, rememberActiveChatThread } from "@/lib/active-chat-thread";
-import { consumeSosChatStart, peekSosChatStart, SOS_CHAT_START_EVENT } from "@/lib/sos-chat-request";
+import {
+  consumeSosChatStart,
+  markSosChatStart,
+  peekSosChatStart,
+  SOS_CHAT_START_EVENT,
+} from "@/lib/sos-chat-request";
+import { markSosIntent } from "@/lib/sos-intent";
 import { matchIncident } from "@/lib/allma-emergency-playbook";
 import {
   stashPendingChatMessages,
@@ -3404,9 +3410,16 @@ export function AllmaChat({
       rememberActiveChatThread(existingId);
       await flush(existingId);
       if (typeof window === "undefined" || window.location.pathname !== `/chat/${existingId}`) {
+        // Carry the SOS request across this navigation: the chat remounts on
+        // the thread page, and without the flag + ?sos=true it never learns
+        // an SOS was requested — the first tap started the SOS in the
+        // background (or killed it mid-flight) and the user had to tap again.
+        markSosIntent();
+        markSosChatStart();
         await navigate({
           to: "/chat/$threadId",
           params: { threadId: existingId },
+          search: { sos: true },
           replace: true,
         });
       }
@@ -3434,9 +3447,15 @@ export function AllmaChat({
       ...threads.filter((item) => item.id !== thread.id),
     ]);
     void queryClient.invalidateQueries({ queryKey: ["threads"] });
+    // Same handoff as openExisting: re-mark the SOS request and carry
+    // ?sos=true so the remounted chat opens the SOS activator and finishes
+    // the start there — one tap must be enough.
+    markSosIntent();
+    markSosChatStart();
     await navigate({
       to: "/chat/$threadId",
       params: { threadId: thread.id },
+      search: { sos: true },
       replace: true,
     });
     return thread.id;
