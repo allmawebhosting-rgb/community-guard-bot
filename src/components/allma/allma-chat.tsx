@@ -1071,7 +1071,7 @@ function FacilityResults({ output, onSend }: { output: Record<string, unknown>; 
                     <div className="mt-2.5 grid grid-cols-2 gap-2">
                       {phone ? (
                         <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className="inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-background px-3 text-[13px] font-semibold text-foreground">
-                          <Phone className="h-3.5 w-3.5 shrink-0" /> Call place
+                          <Phone className="h-3.5 w-3.5 shrink-0" /> Call
                         </a>
                       ) : null}
                       <a
@@ -1081,7 +1081,7 @@ function FacilityResults({ output, onSend }: { output: Record<string, unknown>; 
                         onClick={guideHere}
                         className={cn("inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-chat-accent px-3 text-[13px] font-semibold text-chat-accent-foreground", !phone && !onSend && "col-span-2")}
                       >
-                        <Navigation className="h-3.5 w-3.5 shrink-0" /> Guide me here
+                        <Navigation className="h-3.5 w-3.5 shrink-0" /> Guide me
                       </a>
                       {onSend ? (
                         <>
@@ -1090,7 +1090,7 @@ function FacilityResults({ output, onSend }: { output: Record<string, unknown>; 
                             onClick={() => onSend(`Book an appointment at ${facilityName}`)}
                             className="inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-background px-3 text-[13px] font-semibold text-foreground"
                           >
-                            <Calendar className="h-3.5 w-3.5 shrink-0" /> Book appointment
+                            <Calendar className="h-3.5 w-3.5 shrink-0" /> Book
                           </button>
                           <button
                             type="button"
