@@ -748,7 +748,8 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
       >
         {/* Mobile-only header */}
         <header className={cn("app-mobile-header no-print z-30 lg:hidden", isChat ? "pointer-events-none absolute inset-x-0 top-0 bg-transparent" : "sticky top-0 bg-gradient-to-b from-background via-background/85 to-transparent", !isChat && activeSos && "sos-header-active border-b border-destructive/40")}>
-          <div className={cn("mx-auto grid w-full max-w-2xl grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-3 sm:gap-3 sm:px-4", activeSos ? "min-h-16 py-1.5" : isChat ? "min-h-[92px] py-1.5" : "min-h-[76px] py-1.5")}>
+          {isChat && <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-gradient-to-b from-background via-background/70 to-transparent" />}
+          <div className={cn("relative mx-auto grid w-full max-w-2xl grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-3 sm:gap-3 sm:px-4", activeSos ? "min-h-16 py-1.5" : isChat ? "min-h-[124px] py-1.5" : "min-h-[76px] py-1.5")}>
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
@@ -758,8 +759,9 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
               <Menu className="h-5 w-5" />
             </button>
 
-            {activeSos ? <div className="pointer-events-auto min-w-0"><SosHeaderStatus sos={activeSos} /></div> : isChat ? <div className="flex min-w-0 flex-col items-center justify-center gap-0.5">
-              <MascotAvatar bare className="h-11 w-11" />
+            {activeSos ? <div className="pointer-events-auto min-w-0"><SosHeaderStatus sos={activeSos} /></div> : isChat ? <div className="flex min-w-0 flex-col items-center justify-center gap-1">
+              <MascotAvatar bare className="h-16 w-16" />
+              <div className="flex flex-col items-center gap-0.5 rounded-2xl border border-border/40 bg-background/85 px-3 py-1 shadow-sm backdrop-blur">
               <p className="text-[13px] font-bold leading-tight">Allma</p>
               {activity ? (
                 <p className="flex max-w-full items-center gap-1.5 text-[11px] font-semibold leading-tight text-chat-accent" role="status" aria-live="polite">
@@ -776,6 +778,7 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
                   Online
                 </p>
               )}
+              </div>
             </div> : <div className="flex min-w-0 flex-col items-center justify-center gap-1">
               <MascotAvatar className="h-11 w-11" />
               <p className="flex max-w-full items-center gap-1.5 text-[13px] font-bold leading-none">
