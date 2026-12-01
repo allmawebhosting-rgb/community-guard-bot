@@ -686,7 +686,7 @@ function EmergencyActions({
  * the fold behind a "New messages" pill.
  */
 function AutoScrollToAnswer({ messages, busy }: { messages: UIMessage[]; busy: boolean }) {
-  const { scrollToBottom } = useStickToBottomContext();
+  const { scrollToBottom, scrollRef } = useStickToBottomContext();
   const lastMessage = messages.length ? messages[messages.length - 1] : null;
   const lastId = lastMessage?.id ?? null;
   const lastRole = lastMessage?.role ?? null;
@@ -700,19 +700,22 @@ function AutoScrollToAnswer({ messages, busy }: { messages: UIMessage[]; busy: b
     prevBusyRef.current = busy;
     const justFinished = wasBusy && !busy && lastRole === "assistant";
     if (!isNewMessage && !justFinished) return;
-    // Exactly the call the conversation's own scroll-to-bottom button makes —
-    // proven to jump even from a scrolled-up position. (An "instant +
-    // ignoreEscapes" variant and a direct DOM scrollTop write were both
-    // tried first and silently did nothing in the live app.) The repeats
-    // cover cards/images still settling after the stream ends.
     scrollToBottom();
-    const t1 = window.setTimeout(() => scrollToBottom(), 350);
-    const t2 = window.setTimeout(() => scrollToBottom(), 900);
-    return () => {
-      window.clearTimeout(t1);
-      window.clearTimeout(t2);
-    };
-  }, [lastId, busy, lastRole, scrollToBottom]);
+    // One-shot scroll calls (the library's, and a direct scrollTop write)
+    // were both silently overridden in the live app while the answer's
+    // cards/sources were still laying out — three live tests in a row left
+    // the view stuck up. So hold the pin for a short window: re-apply the
+    // bottom position until the layout settles, then let go. Once the view
+    // rests at the bottom, the library's own stickiness takes over again.
+    const el = scrollRef.current;
+    if (!el) return;
+    const startedAt = Date.now();
+    const interval = window.setInterval(() => {
+      el.scrollTop = el.scrollHeight;
+      if (Date.now() - startedAt > 1500) window.clearInterval(interval);
+    }, 150);
+    return () => window.clearInterval(interval);
+  }, [lastId, busy, lastRole, scrollToBottom, scrollRef]);
 
   return null;
 }
