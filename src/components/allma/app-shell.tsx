@@ -742,23 +742,23 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
       {/* Content column — shifts right on desktop to clear the sidebar */}
       <div
         className={cn(
-          "flex min-w-0 flex-1 flex-col lg:ml-[260px]",
+          "relative flex min-w-0 flex-1 flex-col lg:ml-[260px]",
           isChat ? "min-h-0 overflow-hidden [overflow:clip]" : "min-h-[100dvh]",
         )}
       >
         {/* Mobile-only header */}
-        <header className={cn("app-mobile-header no-print sticky top-0 z-30 bg-gradient-to-b from-background via-background/85 to-transparent lg:hidden", activeSos && "sos-header-active border-b border-destructive/40")}>
+        <header className={cn("app-mobile-header no-print z-30 lg:hidden", isChat ? "pointer-events-none absolute inset-x-0 top-0 bg-transparent" : "sticky top-0 bg-gradient-to-b from-background via-background/85 to-transparent", !isChat && activeSos && "sos-header-active border-b border-destructive/40")}>
           <div className={cn("mx-auto grid w-full max-w-2xl grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-3 sm:gap-3 sm:px-4", activeSos ? "min-h-16 py-1.5" : isChat ? "min-h-[92px] py-1.5" : "min-h-[76px] py-1.5")}>
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
               aria-label="Open menu"
-              className="grid h-9 w-9 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              className="pointer-events-auto grid h-9 w-9 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             >
               <Menu className="h-[18px] w-[18px]" />
             </button>
 
-            {activeSos ? <SosHeaderStatus sos={activeSos} /> : isChat ? <div className="flex min-w-0 flex-col items-center justify-center gap-0.5">
+            {activeSos ? <div className="pointer-events-auto min-w-0"><SosHeaderStatus sos={activeSos} /></div> : isChat ? <div className="flex min-w-0 flex-col items-center justify-center gap-0.5">
               <MascotAvatar bare className="h-11 w-11" />
               <p className="text-[13px] font-bold leading-tight">Allma</p>
               {activity ? (
@@ -784,6 +784,7 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
               </p>
             </div>}
 
+            <div className="pointer-events-auto">
             {isChat ? (
               <SosButton inline />
             ) : isAuthenticated ? (
@@ -791,6 +792,7 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
             ) : (
               <span className="h-9 w-9" aria-hidden="true" />
             )}
+            </div>
           </div>
 
         </header>
