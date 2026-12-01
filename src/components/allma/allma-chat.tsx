@@ -1074,7 +1074,7 @@ function FacilityResults({ output, onSend }: { output: Record<string, unknown>; 
                         (mt-auto) so the buttons line up across the row. */}
                     <div className="mt-auto grid grid-cols-2 gap-2 pt-2.5">
                       {phone ? (
-                        <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className="inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-background px-3 text-[13px] font-semibold text-foreground">
+                        <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className="inline-flex h-10 min-w-0 items-center overflow-hidden justify-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-background px-3 text-[13px] font-semibold text-foreground">
                           <Phone className="h-3.5 w-3.5 shrink-0" /> Call
                         </a>
                       ) : null}
@@ -1083,7 +1083,7 @@ function FacilityResults({ output, onSend }: { output: Record<string, unknown>; 
                         target="_blank"
                         rel="noreferrer"
                         onClick={guideHere}
-                        className={cn("inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-chat-accent px-3 text-[13px] font-semibold text-chat-accent-foreground", !phone && !onSend && "col-span-2")}
+                        className={cn("inline-flex h-10 min-w-0 items-center overflow-hidden justify-center gap-1.5 whitespace-nowrap rounded-full bg-chat-accent px-3 text-[13px] font-semibold text-chat-accent-foreground", !phone && !onSend && "col-span-2")}
                       >
                         <Navigation className="h-3.5 w-3.5 shrink-0" /> Guide me
                       </a>
@@ -1092,14 +1092,14 @@ function FacilityResults({ output, onSend }: { output: Record<string, unknown>; 
                           <button
                             type="button"
                             onClick={() => onSend(`Book an appointment at ${facilityName}`)}
-                            className="inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-background px-3 text-[13px] font-semibold text-foreground"
+                            className="inline-flex h-10 min-w-0 items-center overflow-hidden justify-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-background px-3 text-[13px] font-semibold text-foreground"
                           >
                             <Calendar className="h-3.5 w-3.5 shrink-0" /> Book
                           </button>
                           <button
                             type="button"
                             onClick={() => onSend(`Write an email to ${facilityName}`)}
-                            className={cn("inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-background px-3 text-[13px] font-semibold text-foreground", !phone && "col-span-2")}
+                            className={cn("inline-flex h-10 min-w-0 items-center overflow-hidden justify-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-background px-3 text-[13px] font-semibold text-foreground", !phone && "col-span-2")}
                           >
                             <Mail className="h-3.5 w-3.5 shrink-0" /> Email
                           </button>
@@ -3748,7 +3748,7 @@ export function AllmaChat({
       {/* Activate from header SOS only — no live card crowding the chat. */}
       {showHeaderSosActivator ? (
         <div className="z-20 w-full shrink-0 border-b border-destructive/10 bg-background/95 px-3 pb-1.5 pt-[132px] sm:px-4 lg:pt-1.5">
-          <div className="mx-auto w-full max-w-3xl lg:max-w-4xl">
+          <div className="mx-auto w-full max-w-3xl lg:max-w-4xl xl:max-w-5xl">
             <InChatSos
               key={headerSosNonce}
               type={stickySosType}
@@ -3962,7 +3962,7 @@ export function AllmaChat({
           />
           <ConversationContent
             className={cn(
-              "mx-auto w-full max-w-3xl lg:max-w-4xl lg:px-8 lg:pb-10",
+              "mx-auto w-full max-w-3xl lg:max-w-4xl xl:max-w-5xl lg:px-8 lg:pb-10",
               // Chat content always spans the full width — the floating chat
               // heads overlay it (Messenger-style) instead of reserving a
               // right-hand column that squeezes every bubble and card.
@@ -4529,7 +4529,7 @@ export function AllmaChat({
           setAttachMenuOpen(false);
         }}
       >
-        <div className="mx-auto w-full max-w-3xl lg:max-w-4xl">
+        <div className="mx-auto w-full max-w-3xl lg:max-w-4xl xl:max-w-5xl">
           {attachments.length > 0 || uploading ? (
             <div className="mb-2 flex flex-wrap items-center gap-2">
               {attachments.map((attachment) => (
