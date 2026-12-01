@@ -36,6 +36,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { useTheme } from "@/lib/theme";
 import { createThread, threadsQueryOptions } from "@/lib/threads";
+import { compareChatsNewestFirst, formatChatListTime } from "@/lib/chat-time";
 import { QUICK_ACTIONS } from "@/lib/allma";
 import { cn } from "@/lib/utils";
 import { myAdminRoleQuery, myOfficerQuery } from "@/lib/police";
@@ -202,20 +203,28 @@ function DesktopSidebar() {
               <p className="text-[12px] text-muted-foreground/60">No conversations yet</p>
             </div>
           ) : (
-            threads.slice(0, 20).map((thread) => (
+            [...threads].sort(compareChatsNewestFirst).slice(0, 20).map((thread) => (
               <Link
                 key={thread.id}
                 to="/chat/$threadId"
                 params={{ threadId: thread.id }}
                 className={cn(
-                  "flex items-center gap-2 rounded-lg px-3 py-2 text-[12.5px] transition-all group",
+                  "flex items-start gap-2 rounded-lg px-3 py-2 text-[12.5px] transition-all group",
                   pathname === `/chat/${thread.id}`
                     ? "bg-primary/10 text-primary font-medium"
                     : "text-muted-foreground hover:bg-accent hover:text-foreground",
                 )}
               >
-                <MessageSquare className="h-3.5 w-3.5 shrink-0 opacity-60" />
-                <span className="truncate">{thread.title}</span>
+                <MessageSquare className="mt-0.5 h-3.5 w-3.5 shrink-0 opacity-60" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">{thread.title}</span>
+                  <time
+                    dateTime={thread.updated_at}
+                    className="mt-0.5 block truncate text-[10.5px] font-medium text-muted-foreground"
+                  >
+                    {formatChatListTime(thread.updated_at)}
+                  </time>
+                </span>
               </Link>
             ))
           )}
@@ -565,15 +574,21 @@ function SideDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
                       <p className="text-sm text-muted-foreground">No conversations yet.</p>
                     </div>
                   ) : (
-                    threads.map((thread) => (
+                    [...threads].sort(compareChatsNewestFirst).map((thread) => (
                       <Link
                         key={thread.id}
                         to="/chat/$threadId"
                         params={{ threadId: thread.id }}
                         onClick={onClose}
-                        className="block truncate rounded-xl px-3 py-2 text-[13px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                        className="block rounded-xl px-3 py-2 text-[13px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                       >
-                        {thread.title}
+                        <span className="block truncate">{thread.title}</span>
+                        <time
+                          dateTime={thread.updated_at}
+                          className="mt-0.5 block text-[11px] font-medium text-muted-foreground/80"
+                        >
+                          {formatChatListTime(thread.updated_at)}
+                        </time>
                       </Link>
                     ))
                   )}
@@ -747,14 +762,13 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
         )}
       >
         {/* Mobile-only header */}
-        <header className={cn("app-mobile-header no-print z-30 lg:hidden", isChat ? "pointer-events-none absolute inset-x-0 top-0 bg-transparent" : "sticky top-0 bg-gradient-to-b from-background via-background/85 to-transparent", !isChat && activeSos && "sos-header-active border-b border-destructive/40")}>
-          {isChat && <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-gradient-to-b from-background via-background/70 to-transparent" />}
+        <header className={cn("app-mobile-header no-print lg:hidden", isChat ? "pointer-events-none absolute inset-x-0 top-0 z-40 border-b border-border/40 bg-background" : "sticky top-0 z-30 bg-gradient-to-b from-background via-background/85 to-transparent", !isChat && activeSos && "sos-header-active border-b border-destructive/40")}>
           <div className={cn("relative mx-auto grid w-full max-w-2xl grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-3 sm:gap-3 sm:px-4", activeSos ? "min-h-16 py-1.5" : isChat ? "min-h-[124px] py-1.5" : "min-h-[76px] py-1.5")}>
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
               aria-label="Open menu"
-              className="pointer-events-auto grid h-11 w-11 place-items-center rounded-full border border-border/40 bg-background/85 text-muted-foreground shadow-sm backdrop-blur transition-colors hover:bg-accent hover:text-foreground"
+              className="pointer-events-auto grid h-11 w-11 place-items-center rounded-full border border-border/40 bg-background text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-foreground"
             >
               <Menu className="h-5 w-5" />
             </button>
@@ -763,7 +777,7 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
               <span className={cn("inline-flex", activity && "bot-working")}>
                 <MascotAvatar bare className={cn("h-16 w-16", activity && "bot-working-ring")} />
               </span>
-              <div className="flex min-w-0 max-w-full flex-col items-center gap-0.5 rounded-2xl border border-border/40 bg-background/85 px-3 py-1 shadow-sm backdrop-blur">
+              <div className="flex min-w-0 max-w-full flex-col items-center gap-0.5 rounded-2xl border border-border/40 bg-background px-3 py-1 shadow-sm">
               <p className="max-w-full truncate text-[13px] font-bold leading-tight">Allma</p>
               {activity ? (
                 <p className="flex w-full min-w-0 items-center justify-center gap-1.5 text-[11px] font-semibold leading-tight text-chat-accent" role="status" aria-live="polite">

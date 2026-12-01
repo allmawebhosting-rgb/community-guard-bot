@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { resetDeviceLocationSessionForTests } from "./device-location";
 import { activateCanonicalSos, getOptionalPosition } from "./sos-activation";
 
 const notifyMock = vi.fn();
@@ -8,6 +9,7 @@ vi.mock("@/lib/push.functions", () => ({
 }));
 
 afterEach(() => {
+  resetDeviceLocationSessionForTests();
   vi.unstubAllGlobals();
   notifyMock.mockReset();
 });

@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { locationDeniedThisSession } from "@/lib/device-location";
 import { Button } from "@/components/ui/button";
 import { BrandMark } from "@/components/allma/brand";
 import { supabase } from "@/integrations/supabase/client";
@@ -119,6 +120,10 @@ export function CallCenter() {
       setLocalLocationError("This device does not provide live location.");
       return;
     }
+    if (locationDeniedThisSession()) {
+      setLocalLocationError("Allow location access in your browser to get nearby directions.");
+      return;
+    }
     const watchId = navigator.geolocation.watchPosition(
       (position) => {
         setLocalPoint({ lat: position.coords.latitude, lng: position.coords.longitude });
@@ -147,6 +152,10 @@ export function CallCenter() {
     }
     if (!navigator.geolocation) {
       setReceiverLocationError("This device does not provide live location.");
+      return;
+    }
+    if (locationDeniedThisSession()) {
+      setReceiverLocationError("Allow location access to find nearby help while caller GPS is unavailable.");
       return;
     }
     const watchId = navigator.geolocation.watchPosition(

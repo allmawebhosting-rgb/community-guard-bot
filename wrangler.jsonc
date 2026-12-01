@@ -13,5 +13,9 @@
   },
   "ai": {
     "binding": "AI"
-  }
+  },
+  // Required by `npx wrangler preview` on non-production branches. Empty so
+  // preview deploys keep the Worker's existing settings. Production still
+  // deploys with `npx nitro deploy --prebuilt`.
+  "previews": {}
 }

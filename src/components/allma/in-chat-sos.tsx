@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { canWatchLocationSilently, markLocationDenied } from "@/lib/device-location";
 import { useAuth } from "@/hooks/useAuth";
 import { EmergencyCallEscalation } from "@/components/allma/sos/emergency-call-escalation";
 import { Avatar } from "@/components/allma/safety-network/add-safety-contact";
@@ -209,46 +210,57 @@ export function InChatSos({
 
   useEffect(() => {
     if (!canManage || phase !== "active" || !activityId || !navigator.geolocation) return;
-    const watchId = navigator.geolocation.watchPosition(
-      (position) => {
-        const next = {
-          lat: position.coords.latitude,
-          lng: position.coords.longitude,
-          acc: position.coords.accuracy,
-        };
-        setLoc({
-          ...next,
-        });
-        const previous = lastLocationSync.current;
-        const movedMeters = previous
-          ? Math.hypot(
-              (next.lat - previous.lat) * 111_000,
-              (next.lng - previous.lng) * 111_000 * Math.cos((next.lat * Math.PI) / 180),
-            )
-          : Number.POSITIVE_INFINITY;
-        const now = Date.now();
-        if (!previous || movedMeters >= 50 || now - previous.at >= 15_000) {
-          lastLocationSync.current = { lat: next.lat, lng: next.lng, at: now };
-          void supabase
-            .from("safety_activity")
-            .update({
-              latitude: next.lat,
-              longitude: next.lng,
-              location_text: "Live GPS location",
-            })
-            .eq("id", activityId)
-            .eq("user_id", user?.id ?? "")
-            .then(({ error }) => {
-              if (error) console.warn("SOS live location could not be shared", error);
-            });
-        }
-      },
-      (error) => {
-        if (error.code !== 1) console.warn("SOS live location update unavailable", error);
-      },
-      { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 },
-    );
-    return () => navigator.geolocation.clearWatch(watchId);
+    let watchId: number | null = null;
+    let cancelled = false;
+    // Continue a watch the user already allowed. Do not prompt just because
+    // an active SOS chat opened or the composer was focused.
+    void canWatchLocationSilently().then((allowed) => {
+      if (!allowed || cancelled) return;
+      watchId = navigator.geolocation.watchPosition(
+        (position) => {
+          const next = {
+            lat: position.coords.latitude,
+            lng: position.coords.longitude,
+            acc: position.coords.accuracy,
+          };
+          setLoc({
+            ...next,
+          });
+          const previous = lastLocationSync.current;
+          const movedMeters = previous
+            ? Math.hypot(
+                (next.lat - previous.lat) * 111_000,
+                (next.lng - previous.lng) * 111_000 * Math.cos((next.lat * Math.PI) / 180),
+              )
+            : Number.POSITIVE_INFINITY;
+          const now = Date.now();
+          if (!previous || movedMeters >= 50 || now - previous.at >= 15_000) {
+            lastLocationSync.current = { lat: next.lat, lng: next.lng, at: now };
+            void supabase
+              .from("safety_activity")
+              .update({
+                latitude: next.lat,
+                longitude: next.lng,
+                location_text: "Live GPS location",
+              })
+              .eq("id", activityId)
+              .eq("user_id", user?.id ?? "")
+              .then(({ error }) => {
+                if (error) console.warn("SOS live location could not be shared", error);
+              });
+          }
+        },
+        (error) => {
+          if (error.code === 1) markLocationDenied();
+          else console.warn("SOS live location update unavailable", error);
+        },
+        { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 },
+      );
+    });
+    return () => {
+      cancelled = true;
+      if (watchId != null) navigator.geolocation.clearWatch(watchId);
+    };
   }, [activityId, canManage, phase, user?.id]);
 
   const placeSearchKey =

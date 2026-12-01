@@ -6,6 +6,7 @@ import { BrandMark } from "@/components/allma/brand";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { createThread, threadsQueryOptions } from "@/lib/threads";
+import { compareChatsNewestFirst, formatChatListTime } from "@/lib/chat-time";
 import { cn } from "@/lib/utils";
 
 export function ThreadList({
@@ -20,7 +21,11 @@ export function ThreadList({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { isAuthenticated, loading: authLoading, user } = useAuth();
-  const { data: threads = [], isPending, isFetching } = useQuery({
+  const {
+    data: threads = [],
+    isPending,
+    isFetching,
+  } = useQuery({
     ...threadsQueryOptions(),
     queryKey: ["threads", user?.id ?? "anon"] as unknown as ["threads"],
     enabled: isAuthenticated,
@@ -71,19 +76,27 @@ export function ThreadList({
         ) : threads.length === 0 ? (
           <p className="px-2 text-xs text-muted-foreground">No conversations yet.</p>
         ) : (
-          threads.map((thread) => (
+          [...threads].sort(compareChatsNewestFirst).map((thread) => (
             <Link
               key={thread.id}
               to="/chat/$threadId"
               params={{ threadId: thread.id }}
               onClick={onNavigate}
               className={cn(
-                "flex items-center gap-2 truncate rounded-xl px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
+                "flex items-start gap-2 rounded-xl px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
                 thread.id === activeId && "bg-accent font-medium text-foreground",
               )}
             >
-              <MessageSquare className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{thread.title}</span>
+              <MessageSquare className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate">{thread.title}</span>
+                <time
+                  dateTime={thread.updated_at}
+                  className="mt-0.5 block text-[11px] text-muted-foreground"
+                >
+                  {formatChatListTime(thread.updated_at)}
+                </time>
+              </span>
             </Link>
           ))
         )}

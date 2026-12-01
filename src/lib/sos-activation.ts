@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { requestDeviceLocation } from "@/lib/device-location";
 import { notifySosActivity } from "@/lib/push.functions";
 
 export type SosActivationStage =
@@ -45,40 +46,18 @@ function isMissingColumnError(error: unknown, columns: readonly string[]) {
   return columns.some((column) => message.includes(column.toLowerCase()));
 }
 
-/** Short GPS probe — never blocks SOS creation. */
+/**
+ * Short GPS probe for an SOS the user just started. Never blocks case creation.
+ * Shares the session request, so a denial on this prompt is not asked again.
+ */
 export function getOptionalPosition(timeoutMs = 2500): Promise<{
   lat: number;
   lng: number;
   acc: number;
 } | null> {
-  return new Promise((resolve) => {
-    if (typeof navigator === "undefined" || !navigator.geolocation) {
-      resolve(null);
-      return;
-    }
-    let settled = false;
-    const finish = (value: { lat: number; lng: number; acc: number } | null) => {
-      if (settled) return;
-      settled = true;
-      resolve(value);
-    };
-    const timer = window.setTimeout(() => finish(null), timeoutMs);
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        window.clearTimeout(timer);
-        finish({
-          lat: position.coords.latitude,
-          lng: position.coords.longitude,
-          acc: position.coords.accuracy,
-        });
-      },
-      () => {
-        window.clearTimeout(timer);
-        finish(null);
-      },
-      { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 30_000 },
-    );
-  });
+  return requestDeviceLocation(timeoutMs).then((fix) =>
+    fix ? { lat: fix.latitude, lng: fix.longitude, acc: fix.accuracy } : null,
+  );
 }
 
 export async function findActiveSosForThread(
