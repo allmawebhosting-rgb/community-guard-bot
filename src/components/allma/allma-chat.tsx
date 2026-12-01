@@ -988,7 +988,7 @@ function FacilityResults({ output, onSend }: { output: Record<string, unknown>; 
               ))}
             </div>
           ) : null}
-          <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 2xl:grid-cols-3">
+          <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
             {visible.map((facility, index) => {
               const lat = Number(facility.lat ?? facility.latitude);
               const lng = Number(facility.lng ?? facility.longitude);
@@ -1068,10 +1068,13 @@ function FacilityResults({ output, onSend }: { output: Record<string, unknown>; 
                         2026-12-01: the old flex-wrap stretched each button
                         to a full-width row, making every card very long).
                         An odd last button spans both columns. On desktop
-                        the cards also MATCH: the grid fills the width with
-                        2–3 cards per row, every card in a row stretches to
-                        the same height, and the actions pin to the bottom
-                        (mt-auto) so the buttons line up across the row. */}
+                        the cards also MATCH and OCCUPY the space: two wide
+                        cards per row in a widened chat column, every card
+                        in a row stretches to the same height, and the
+                        actions pin to the bottom (mt-auto) so the buttons
+                        line up across the row. (Three-per-row was tried and
+                        reverted the same day: each card got too narrow and
+                        the "Guide me" label lost its last letter.) */}
                     <div className="mt-auto grid grid-cols-2 gap-2 pt-2.5">
                       {phone ? (
                         <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className="inline-flex h-10 min-w-0 items-center overflow-hidden justify-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-background px-3 text-[13px] font-semibold text-foreground">
@@ -3748,7 +3751,7 @@ export function AllmaChat({
       {/* Activate from header SOS only — no live card crowding the chat. */}
       {showHeaderSosActivator ? (
         <div className="z-20 w-full shrink-0 border-b border-destructive/10 bg-background/95 px-3 pb-1.5 pt-[132px] sm:px-4 lg:pt-1.5">
-          <div className="mx-auto w-full max-w-3xl lg:max-w-4xl xl:max-w-5xl">
+          <div className="mx-auto w-full max-w-3xl lg:max-w-4xl xl:max-w-6xl">
             <InChatSos
               key={headerSosNonce}
               type={stickySosType}
@@ -3962,7 +3965,7 @@ export function AllmaChat({
           />
           <ConversationContent
             className={cn(
-              "mx-auto w-full max-w-3xl lg:max-w-4xl xl:max-w-5xl lg:px-8 lg:pb-10",
+              "mx-auto w-full max-w-3xl lg:max-w-4xl xl:max-w-6xl lg:px-8 lg:pb-10",
               // Chat content always spans the full width — the floating chat
               // heads overlay it (Messenger-style) instead of reserving a
               // right-hand column that squeezes every bubble and card.
@@ -4529,7 +4532,7 @@ export function AllmaChat({
           setAttachMenuOpen(false);
         }}
       >
-        <div className="mx-auto w-full max-w-3xl lg:max-w-4xl xl:max-w-5xl">
+        <div className="mx-auto w-full max-w-3xl lg:max-w-4xl xl:max-w-6xl">
           {attachments.length > 0 || uploading ? (
             <div className="mb-2 flex flex-wrap items-center gap-2">
               {attachments.map((attachment) => (
