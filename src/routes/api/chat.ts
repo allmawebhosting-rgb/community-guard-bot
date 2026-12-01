@@ -1945,7 +1945,11 @@ You are coordinating this emergency from the start, not just answering questions
             ? [stepCountIs(1)]
             : webSearchReady || (requireNearbyHelp && emergencyIncident)
               ? [stepCountIs(2)]
-              : [stepCountIs(2), () => facilityCardsRendered],
+              : // 3 steps, not 2: if the model spends two steps on tools
+                // (e.g. remember + recall), a third step remains for the
+                // text answer — with 2, tool-only turns ended empty and the
+                // empty-reply guard served the generic welcome menu.
+                [stepCountIs(3), () => facilityCardsRendered],
           ...providerOptionsFor(modelId),
           onChunk: ({ chunk }) => {
             if (chunk.type === "text-delta" || chunk.type === "text-start") {
