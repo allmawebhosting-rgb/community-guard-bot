@@ -1060,6 +1060,38 @@ html.kb-open .chat-composer-dock {
   animation: allma-gradient-shift 4s ease infinite;
 }
 
+/* Header bot while the agent is working: a gentle bob, like a live avatar. */
+@keyframes allma-bot-bob {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-3px) scale(1.04);
+  }
+}
+
+@utility bot-working {
+  animation: allma-bot-bob 1.2s ease-in-out infinite;
+}
+
+@keyframes allma-bot-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgb(22 163 74 / 0.35);
+  }
+  70% {
+    box-shadow: 0 0 0 9px rgb(22 163 74 / 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(22 163 74 / 0);
+  }
+}
+
+@utility bot-working-ring {
+  animation: allma-bot-ring 1.6s ease-out infinite;
+  border-radius: 9999px;
+}
+
 /* Shimmer loading animation */
 @keyframes allma-shimmer {
   0% {
