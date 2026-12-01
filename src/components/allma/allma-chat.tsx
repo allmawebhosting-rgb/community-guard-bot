@@ -3662,7 +3662,7 @@ export function AllmaChat({
     <div className={cn("chat-canvas relative flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden [overflow:clip]", className)}>
       {/* Activate from header SOS only — no live card crowding the chat. */}
       {showHeaderSosActivator ? (
-        <div className="z-20 w-full shrink-0 border-b border-destructive/10 bg-background/95 px-3 py-1.5 sm:px-4">
+        <div className="z-20 w-full shrink-0 border-b border-destructive/10 bg-background/95 px-3 pb-1.5 pt-[104px] sm:px-4 lg:pt-1.5">
           <div className="mx-auto w-full max-w-3xl lg:max-w-4xl">
             <InChatSos
               key={headerSosNonce}
@@ -3761,7 +3761,7 @@ export function AllmaChat({
         <div
           role="region"
           aria-label="Active emergency call"
-          className="flex shrink-0 items-center gap-2 border-b border-success/25 bg-background/95 px-3 py-2 shadow-sm backdrop-blur sm:px-4"
+          className="flex shrink-0 items-center gap-2 border-b border-success/25 bg-background/95 px-3 pb-2 pt-[104px] shadow-sm backdrop-blur sm:px-4 lg:pt-2"
         >
           <button
             type="button"
@@ -3829,7 +3829,7 @@ export function AllmaChat({
       ) : null}
 
       {isEmpty && visibleSosMessages.length === 0 && !sosIsActive ? (
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pt-24 lg:pt-0">
           <div className="mx-auto w-full px-0 lg:px-0">
             <AssistantHero onSelect={send} />
           </div>
@@ -3885,7 +3885,7 @@ export function AllmaChat({
               "pb-8",
             )}
           >
-            <div className="flex flex-col gap-4 pt-16 lg:pt-8">
+            <div className="flex flex-col gap-4 pt-28 lg:pt-8">
               {timelineItems.map((item, itemIndex) => {
                 // Messages should drift in slowly, not land all at once like
                 // a bomb: the newest dozen items cascade in from the end of
