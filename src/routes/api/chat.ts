@@ -1832,6 +1832,15 @@ You are coordinating this emergency from the start, not just answering questions
           ) {
             entries = entries.filter(([name]) => name !== "recall_history");
           }
+          // remember (long-term memory writes) is offered only when the user
+          // actually asks to save something. Offered on every full-mode turn,
+          // the model spends whole turns re-saving facts from this chat —
+          // sometimes ending with no text reply at all (menu fallback).
+          // In-chat facts live in the history and the working-memory block;
+          // they do not need a memory write to be used.
+          if (!/\bremember\b|\bsave (this|that|it|my)\b|\bnote (that|this|it)\b|don'?t forget/i.test(intakeText)) {
+            entries = entries.filter(([name]) => name !== "remember");
+          }
           return Object.fromEntries(entries) as T;
         };
 
