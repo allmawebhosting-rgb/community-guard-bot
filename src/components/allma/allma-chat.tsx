@@ -692,9 +692,7 @@ function AutoScrollToAnswer({ messages, busy }: { messages: UIMessage[]; busy: b
   const lastRole = lastMessage?.role ?? null;
   const prevLastIdRef = useRef<string | null>(null);
   const prevBusyRef = useRef(false);
-  // TEMPORARY DEBUG BADGE (remove after diagnosis): shows whether this
-  // helper mounts, sees busy transitions, and fires its pins in production.
-  const [debug, setDebug] = useState("mounted");
+  const pinTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     const isNewMessage = Boolean(lastId && lastId !== prevLastIdRef.current);
@@ -702,39 +700,37 @@ function AutoScrollToAnswer({ messages, busy }: { messages: UIMessage[]; busy: b
     const wasBusy = prevBusyRef.current;
     prevBusyRef.current = busy;
     const justFinished = wasBusy && !busy && lastRole === "assistant";
-    const el = scrollRef.current;
-    // Scan the document for every element that can actually scroll, so we
-    // can see which one the user really scrolls vs the one this context
-    // controls.
-    const scrollers: string[] = [];
-    document.querySelectorAll("div, main, section").forEach((node) => {
-      const d = node as HTMLElement;
-      if (d.scrollHeight > d.clientHeight + 50 && scrollers.length < 6) {
-        const cls = (d.className || "").toString().slice(0, 28);
-        scrollers.push(
-          `${d.tagName}.${cls}:${Math.round(d.scrollTop)}/${d.scrollHeight}/${d.clientHeight}`,
-        );
-      }
-    });
-    setDebug(
-      `b=${busy ? 1 : 0} new=${isNewMessage ? 1 : 0} fin=${justFinished ? 1 : 0} ctx=${el ? Math.round(el.scrollTop) : -1}/${el ? el.scrollHeight : -1} win=${Math.round(window.scrollY)} | ${scrollers.join(" ¦ ")}`,
-    );
     if (!isNewMessage && !justFinished) return;
     scrollToBottom();
+    const el = scrollRef.current;
     if (!el) return;
+    // Hold the pin for a short window, re-applying the bottom position
+    // while the answer's cards/sources finish laying out. The timer lives
+    // in a ref and is deliberately NOT cleared by this effect's cleanup:
+    // live diagnosis (debug badge, 2026-12-01) proved that re-renders
+    // during an answer killed a cleanup-tied timer, and the library's own
+    // one-shot scroll stopped ~330px short of the bottom whenever the
+    // content height was still growing.
+    if (pinTimerRef.current) window.clearInterval(pinTimerRef.current);
     const startedAt = Date.now();
-    const interval = window.setInterval(() => {
+    const timer = window.setInterval(() => {
       el.scrollTop = el.scrollHeight;
-      if (Date.now() - startedAt > 1500) window.clearInterval(interval);
+      if (Date.now() - startedAt > 2500) {
+        window.clearInterval(timer);
+        if (pinTimerRef.current === timer) pinTimerRef.current = null;
+      }
     }, 150);
-    return () => window.clearInterval(interval);
+    pinTimerRef.current = timer;
   }, [lastId, busy, lastRole, scrollToBottom, scrollRef]);
 
-  return (
-    <div className="pointer-events-none fixed bottom-24 left-2 z-[9999] max-w-[92vw] whitespace-pre-wrap break-all rounded bg-black/70 px-2 py-1 font-mono text-[10px] text-white">
-      AS {debug}
-    </div>
+  useEffect(
+    () => () => {
+      if (pinTimerRef.current) window.clearInterval(pinTimerRef.current);
+    },
+    [],
   );
+
+  return null;
 }
 
 function roleLabel(role?: string) {
