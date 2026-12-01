@@ -821,7 +821,7 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
             {activeSos ? <div className="flex min-w-0 items-center gap-2.5">
               <span className={cn("inline-block h-2 w-2 shrink-0 rounded-full", sosStatus?.live ? "animate-pulse bg-destructive" : "bg-muted-foreground")} />
               <span className="shrink-0 text-[13px] font-semibold text-foreground/80">Shared emergency conversation</span>
-              <span className="min-w-0 truncate text-[12px] text-muted-foreground">— {sosStatus?.line ?? "SOS active"}</span>
+              <span className={cn("min-w-0 truncate text-[12px]", sosStatus?.live ? "font-semibold text-destructive" : "text-muted-foreground")}>— {sosStatus?.line ?? "SOS active"}</span>
             </div> : <div className="flex items-center gap-2.5">
               <span className="online-pulse inline-block h-2 w-2 rounded-full bg-success" />
               <span className="text-[13px] font-semibold text-foreground/80">
