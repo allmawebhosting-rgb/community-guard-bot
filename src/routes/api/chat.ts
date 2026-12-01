@@ -1657,7 +1657,14 @@ You are coordinating this emergency from the start, not just answering questions
         // whole 36 KB instruction set.
         const activeFlow = flowState.flowLabel ?? intent?.flow ?? null;
         const isFirstTurn = !uiMessages.some((m) => m.role === "assistant");
-        const fullMode = Boolean(activeFlow) || uiMessages.length > 4;
+        // Full mode used to start at message 5 of any chat (length > 4).
+        // That handed the model the full tool set on plain conversation
+        // turns, where it fired unrelated tools and intermittently returned
+        // empty replies (served as the generic menu). Full mode now follows
+        // the work, not the chat length: an active guided flow. Intent-gated
+        // tools (booking, email, dispatch, alerts, search) join the light
+        // set on their own cues at any length.
+        const fullMode = Boolean(activeFlow);
         const isReportFlow = ["Reporting", "Missing person", "Lost & found"].includes(activeFlow ?? "");
         const hasReportContext = shouldLoadReportingPrompt({
           isReportFlow,
