@@ -419,6 +419,12 @@ export function InChatSos({
       return;
     }
     if (!canManage || existingActive) return;
+    // Auth can still be resolving when the header tap mounts this card:
+    // startCountdown() refuses with a "Sign in…" toast while user is null,
+    // and without `user` in the deps the start was never retried — the card
+    // sat idle and the person had to tap Activate SOS by hand. Wait for the
+    // user instead, without burning an attempt.
+    if (!user) return;
     if (activatingRef.current || phase === "countdown" || phase === "activating" || phase === "active") {
       return;
     }
@@ -428,7 +434,7 @@ export function InChatSos({
     startCountdown({ immediate: immediateActivation || requestActivation });
     // Fire on the header request edge — not on every phase tick (that caused double-start races).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canManage, existingActive, immediateActivation, requestActivation]);
+  }, [canManage, existingActive, immediateActivation, requestActivation, user]);
 
   const autoStartedRef = useRef(false);
   useEffect(() => {
