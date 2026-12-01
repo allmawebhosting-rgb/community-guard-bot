@@ -17,6 +17,7 @@ import {
   UserRound,
   X,
   PhoneCall,
+  PhoneOff,
   Users,
   PackageSearch,
 } from "lucide-react";
@@ -29,7 +30,7 @@ import { NotificationsBell } from "@/components/allma/notifications-bell";
 import { ConnectionRequestsBanner } from "@/components/allma/safety-network/connection-requests-banner";
 import { BackgroundCallPrompt } from "@/components/allma/calls/background-call-prompt";
 import { SosButton } from "@/components/allma/sos-button";
-import { SosHeaderStatus } from "@/components/allma/sos-header-status";
+import { useSosStatusLine } from "@/components/allma/sos-header-status";
 import { useActiveSos } from "@/lib/sos-active";
 import { getAgentActivity, subscribeAgentActivity } from "@/lib/agent-activity";
 import { Button } from "@/components/ui/button";
@@ -595,6 +596,7 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
   const isChat = pathname === "/" || pathname === "/chat" || pathname.startsWith("/chat/");
   const activeSos = useActiveSos();
   const activity = useSyncExternalStore(subscribeAgentActivity, getAgentActivity, getAgentActivity);
+  const sosStatus = useSosStatusLine(activeSos ?? null);
 
 
   useEffect(() => {
@@ -749,7 +751,7 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
         {/* Mobile-only header */}
         <header className={cn("app-mobile-header no-print z-30 lg:hidden", isChat ? "pointer-events-none absolute inset-x-0 top-0 bg-transparent" : "sticky top-0 bg-gradient-to-b from-background via-background/85 to-transparent", !isChat && activeSos && "sos-header-active border-b border-destructive/40")}>
           {isChat && <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-gradient-to-b from-background via-background/70 to-transparent" />}
-          <div className={cn("relative mx-auto grid w-full max-w-2xl grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-3 sm:gap-3 sm:px-4", activeSos ? "min-h-16 py-1.5" : isChat ? "min-h-[124px] py-1.5" : "min-h-[76px] py-1.5")}>
+          <div className={cn("relative mx-auto grid w-full max-w-2xl grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-3 sm:gap-3 sm:px-4", isChat ? "min-h-[124px] py-1.5" : activeSos ? "min-h-[92px] py-1.5" : "min-h-[76px] py-1.5")}>
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
@@ -759,9 +761,9 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
               <Menu className="h-5 w-5" />
             </button>
 
-            {activeSos ? <div className="pointer-events-auto min-w-0"><SosHeaderStatus sos={activeSos} /></div> : isChat ? <div className="flex w-full min-w-0 flex-col items-center justify-center gap-1">
-              <span className={cn("inline-flex", activity && "bot-working")}>
-                <MascotAvatar bare className={cn("h-16 w-16", activity && "bot-working-ring")} />
+            {isChat ? <div className="flex w-full min-w-0 flex-col items-center justify-center gap-1">
+              <span className={cn("inline-flex", (activity || sosStatus?.live) && "bot-working")}>
+                <MascotAvatar bare className={cn("h-16 w-16", activity && "bot-working-ring", !activity && sosStatus?.live && "sos-header-ring")} />
               </span>
               <div className="flex min-w-0 max-w-full flex-col items-center gap-0.5 rounded-2xl border border-border/40 bg-background/85 px-3 py-1 shadow-sm backdrop-blur">
               <p className="max-w-full truncate text-[13px] font-bold leading-tight">Allma</p>
@@ -773,6 +775,11 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
                     <span className="h-1 w-1 animate-bounce rounded-full bg-current" style={{ animationDelay: "300ms" }} />
                   </span>
                   <span className="min-w-0 truncate">{activity}</span>
+                </p>
+              ) : sosStatus ? (
+                <p className={cn("flex w-full min-w-0 items-center justify-center gap-1.5 text-[11px] font-semibold leading-tight", sosStatus.live ? "text-destructive" : "text-muted-foreground")} role="status" aria-live="polite">
+                  {sosStatus.live ? <PhoneCall className="h-3 w-3 shrink-0 animate-pulse" /> : <PhoneOff className="h-3 w-3 shrink-0" />}
+                  <span className="min-w-0 truncate">{sosStatus.line}</span>
                 </p>
               ) : (
                 <p className="flex items-center gap-1.5 text-[11px] leading-tight text-muted-foreground">
@@ -787,6 +794,12 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
                 <span className="truncate">{title ?? "Allma"}</span>
                 <span className="online-pulse inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-success" />
               </p>
+              {sosStatus ? (
+                <p className={cn("flex max-w-full items-center gap-1.5 text-[11px] font-semibold leading-tight", sosStatus.live ? "text-destructive" : "text-muted-foreground")}>
+                  {sosStatus.live ? <PhoneCall className="h-3 w-3 shrink-0 animate-pulse" /> : <PhoneOff className="h-3 w-3 shrink-0" />}
+                  <span className="min-w-0 truncate">{sosStatus.line}</span>
+                </p>
+              ) : null}
             </div>}
 
             <div className="pointer-events-auto">
@@ -804,8 +817,12 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
 
         {/* Desktop top bar — branding strip + status */}
         <header className={cn("no-print sticky top-0 z-30 hidden border-b border-border/40 bg-background/80 backdrop-blur-xl lg:flex", activeSos && "sos-header-active border-destructive/40")}>
-          <div className={cn("flex w-full items-center justify-between gap-4 px-6", activeSos ? "min-h-13 py-1.5" : "h-13")}>
-            {activeSos ? <SosHeaderStatus sos={activeSos} /> : <div className="flex items-center gap-2.5">
+          <div className={cn("flex w-full items-center justify-between gap-4 px-6", "h-13")}>
+            {activeSos ? <div className="flex min-w-0 items-center gap-2.5">
+              <span className={cn("inline-block h-2 w-2 shrink-0 rounded-full", sosStatus?.live ? "animate-pulse bg-destructive" : "bg-muted-foreground")} />
+              <span className="shrink-0 text-[13px] font-semibold text-foreground/80">Shared emergency conversation</span>
+              <span className="min-w-0 truncate text-[12px] text-muted-foreground">— {sosStatus?.line ?? "SOS active"}</span>
+            </div> : <div className="flex items-center gap-2.5">
               <span className="online-pulse inline-block h-2 w-2 rounded-full bg-success" />
               <span className="text-[13px] font-semibold text-foreground/80">
                 {title ?? "Allma Safety AI"}
