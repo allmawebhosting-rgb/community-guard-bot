@@ -748,6 +748,20 @@ html.kb-open .chat-composer-dock {
   padding-bottom: 0.5rem;
 }
 
+/* While typing on the landing page, compact the hero so the quick-action
+   cards stay above the composer instead of being covered by the keyboard
+   (Allma, 2026-12-02: "Keyboard cover the content"). Height media queries
+   cannot see the iOS keyboard — the layout viewport keeps its full
+   height — so key off the shell's .kb-open flag, phones only. */
+@media (max-width: 1023.98px) {
+  html.kb-open .landing-hero-media {
+    display: none;
+  }
+  html.kb-open .landing-hero-desc {
+    display: none;
+  }
+}
+
 /* Ori-style floating voice call bar */
 .voice-call-bar {
   pointer-events: none;
