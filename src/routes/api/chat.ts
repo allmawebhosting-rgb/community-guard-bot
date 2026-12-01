@@ -272,6 +272,7 @@ function emptyReplyFallback(
     personActiveInChat?: boolean | null;
   } | null,
   emailDraft?: { hospital: EmailHospitalTarget | null; area?: string | null } | null,
+  booking?: { lastAssistantText?: string | null } | null,
 ): string {
   if (emailDraft) return hospitalEmailDraftReply(emailDraft);
   if (sos) {
@@ -324,6 +325,24 @@ function emptyReplyFallback(
   }
   if (/\bhospital|police station|nearest|near me|find help\b/i.test(intakeText)) {
     return "Tell me a town or share your location, and I will look for the nearest help.\n\n::suggest[Share my location | Type a town | Emergency numbers]";
+  }
+  // Mid-booking replies (a bare "Yes", "Ok", "Go ahead") must never land on
+  // the generic welcome menu — that reads as the AI starting afresh and
+  // losing the booking (Allma, 2026-12-01: search nearby → Book on a card →
+  // the booking could not be confirmed → "Yes" → welcome menu, reproduced
+  // live). Continue the booking conversation instead.
+  const lastAssistant = booking?.lastAssistantText ?? "";
+  if (lastAssistant && isBookingFollowUp(intakeText, lastAssistant)) {
+    const failed = lastAssistant.match(/I could not confirm a booking at (.+?)\./i);
+    if (failed) {
+      const phone = lastAssistant.match(/call them on ([0-9][0-9 ]*)/i)?.[1]?.trim();
+      return `Still on your booking at ${failed[1]} — it could not be confirmed online. ${phone ? `You can call them on ${phone} to book by phone, or tell me` : "Tell me"} another clinic or a different time and I will book it there.\n\n::suggest[Try another clinic | Different time | Find clinics nearby]`;
+    }
+    return "Let's keep going with your booking — I still need the detail I asked for just above. Tell me that, or another clinic or time instead.\n\n::suggest[Try another clinic | Different time | Cancel booking]";
+  }
+  const bookedMatch = lastAssistant.match(/Your appointment request at (.+?)(?: for .+?)? went through/i);
+  if (bookedMatch && /^(yes|ok|okay|sure|thanks|thank you|great|perfect|alright)[.!]?$/i.test(intakeText.trim())) {
+    return `You're all set with ${bookedMatch[1]}. Is there anything else you need?\n\n::suggest[Find help nearby | First aid | Emergency numbers]`;
   }
   return "I am here to help with first aid, reporting, missing persons, lost & found, and nearby hospitals or police. What do you need right now?\n\n::suggest[First aid | Report a crime | Find help nearby | Emergency numbers]";
 }
@@ -1916,6 +1935,9 @@ You are coordinating this emergency from the start, not just answering questions
             ? { hospital: nearestHospitalForEmail, area: nearestHospitalForEmail?.district ?? null }
             : null;
 
+        const bookingFallbackContext = () =>
+          lastAssistantFullText ? { lastAssistantText: lastAssistantFullText } : null;
+
         const sosFallbackContext = sharedSosActive
           ? {
               personName: sosRoomSnapshot?.personName,
@@ -3312,7 +3334,7 @@ You are coordinating this emergency from the start, not just answering questions
                 writer.write({ type: "text-end", id: noteId });
               } else {
                 writer.write({ type: "text-start", id });
-                const useful = emptyReplyFallback(intakeText, sosFallbackContext, emailDraftContext());
+                const useful = emptyReplyFallback(intakeText, sosFallbackContext, emailDraftContext(), bookingFallbackContext());
                 writer.write({ type: "text-delta", id, delta: `${useful}` || failText });
                 writer.write({ type: "text-end", id });
               }
@@ -3681,7 +3703,7 @@ You are coordinating this emergency from the start, not just answering questions
                     ? FACILITY_CARDS_NOTE
                     : webSearchOutput
                       ? searchFallbackText(webSearchOutput)
-                      : emptyReplyFallback(intakeText, sosFallbackContext, emailDraftContext());
+                      : emptyReplyFallback(intakeText, sosFallbackContext, emailDraftContext(), bookingFallbackContext());
                   const fallbackId = `allma-empty-fallback-${Date.now()}`;
                   controller.enqueue({ type: "text-start", id: fallbackId });
                   controller.enqueue({ type: "text-delta", id: fallbackId, delta: fallback });
@@ -3724,7 +3746,7 @@ You are coordinating this emergency from the start, not just answering questions
                     ? FACILITY_CARDS_NOTE
                     : webSearchOutput
                       ? searchFallbackText(webSearchOutput)
-                      : emptyReplyFallback(intakeText, sosFallbackContext, emailDraftContext()),
+                      : emptyReplyFallback(intakeText, sosFallbackContext, emailDraftContext(), bookingFallbackContext()),
                 },
               ] as typeof responseMessage.parts;
             }
