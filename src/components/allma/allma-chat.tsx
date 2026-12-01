@@ -29,6 +29,7 @@ import {
   ConversationNewMessagesButton,
   ConversationScrollButton,
 } from "@/components/ai-elements/conversation";
+import { useStickToBottomContext } from "use-stick-to-bottom";
 import {
   normalizeChatRecipient,
   type ChatRecipient,
@@ -673,6 +674,43 @@ function EmergencyActions({
       onEnsureThread={sosActivity.onEnsureThread}
     />
   );
+}
+
+/**
+ * Show the newest message automatically (Allma's rule): when a message is
+ * added or the AI finishes answering, scroll the conversation to the bottom
+ * so the answer — e.g. nearby-place cards — is on screen without the user
+ * having to scroll down to find it. Stick-to-bottom alone only follows while
+ * the view is already pinned; on the phone the pin is easily lost (keyboard,
+ * a small scroll-up), and tool cards that land in one block were left below
+ * the fold behind a "New messages" pill.
+ */
+function AutoScrollToAnswer({ messages, busy }: { messages: UIMessage[]; busy: boolean }) {
+  const { scrollToBottom } = useStickToBottomContext();
+  const lastMessage = messages.length ? messages[messages.length - 1] : null;
+  const lastId = lastMessage?.id ?? null;
+  const lastRole = lastMessage?.role ?? null;
+  const prevLastIdRef = useRef<string | null>(null);
+  const prevBusyRef = useRef(false);
+
+  useEffect(() => {
+    if (!lastId || lastId === prevLastIdRef.current) return;
+    prevLastIdRef.current = lastId;
+    scrollToBottom();
+  }, [lastId, scrollToBottom]);
+
+  useEffect(() => {
+    const wasBusy = prevBusyRef.current;
+    prevBusyRef.current = busy;
+    if (!wasBusy || busy || lastRole !== "assistant") return;
+    scrollToBottom();
+    // Cards and images can keep growing the answer briefly after the stream
+    // ends; one more pin catches the settled layout.
+    const timer = window.setTimeout(() => scrollToBottom(), 500);
+    return () => window.clearTimeout(timer);
+  }, [busy, lastRole, scrollToBottom]);
+
+  return null;
 }
 
 function roleLabel(role?: string) {
@@ -4441,6 +4479,7 @@ export function AllmaChat({
             messageCount={messages.length + visibleSosMessages.length}
             className="bottom-3"
           />
+          <AutoScrollToAnswer messages={messages} busy={busy} />
           <ConversationScrollButton className="bottom-3 left-auto right-3 translate-x-0 border-border/70 bg-background/95 shadow-soft" />
         </Conversation>
       )}
