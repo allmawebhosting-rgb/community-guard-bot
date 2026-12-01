@@ -536,7 +536,13 @@ export function scriptedFlowOpener(intakeText: string, activeFlowLabel: string |
       text,
     )
   ) {
-    return BOOKING_OPENER;
+    // A booking ask that already names the clinic (e.g. tapped on a facility
+    // card — "Book an appointment at JINJA RECOVERY CENTER") keeps that
+    // clinic even on this no-database-history path (Allma, 2026-12-02: the
+    // generic opener asked "which clinic?" right after he tapped Book on
+    // the Jinja Recovery Center card). Never ask for what he just tapped.
+    const named = clinicNameFromBookingAsk(text);
+    return named ? bookingClinicAckReply(named) : BOOKING_OPENER;
   }
 
   // Hard report flows keep the model for follow-up answers.
