@@ -686,29 +686,40 @@ function EmergencyActions({
  * the fold behind a "New messages" pill.
  */
 function AutoScrollToAnswer({ messages, busy }: { messages: UIMessage[]; busy: boolean }) {
-  const { scrollToBottom } = useStickToBottomContext();
+  const { scrollToBottom, scrollRef } = useStickToBottomContext();
   const lastMessage = messages.length ? messages[messages.length - 1] : null;
   const lastId = lastMessage?.id ?? null;
   const lastRole = lastMessage?.role ?? null;
   const prevLastIdRef = useRef<string | null>(null);
   const prevBusyRef = useRef(false);
 
+  // Force the view to the very bottom. A plain scrollToBottom() is vetoed
+  // once the user has scrolled up (the library's "escaped" state — proven in
+  // the first live test: the answer finished below the fold and the view
+  // never moved), so ignore escapes, jump instantly, and set the scroll
+  // position directly as well.
+  const pinToBottom = useCallback(() => {
+    void scrollToBottom({ animation: "instant", ignoreEscapes: true });
+    const el = scrollRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [scrollToBottom, scrollRef]);
+
   useEffect(() => {
     if (!lastId || lastId === prevLastIdRef.current) return;
     prevLastIdRef.current = lastId;
-    scrollToBottom();
-  }, [lastId, scrollToBottom]);
+    pinToBottom();
+  }, [lastId, pinToBottom]);
 
   useEffect(() => {
     const wasBusy = prevBusyRef.current;
     prevBusyRef.current = busy;
     if (!wasBusy || busy || lastRole !== "assistant") return;
-    scrollToBottom();
+    pinToBottom();
     // Cards and images can keep growing the answer briefly after the stream
     // ends; one more pin catches the settled layout.
-    const timer = window.setTimeout(() => scrollToBottom(), 500);
+    const timer = window.setTimeout(pinToBottom, 500);
     return () => window.clearTimeout(timer);
-  }, [busy, lastRole, scrollToBottom]);
+  }, [busy, lastRole, pinToBottom]);
 
   return null;
 }
