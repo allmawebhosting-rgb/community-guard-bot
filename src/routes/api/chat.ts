@@ -86,6 +86,7 @@ import {
   ALLMA_LOCATION_BLOCK,
   ALLMA_MEMORY_BLOCK,
   ALLMA_ONBOARDING_BLOCK,
+  ALLMA_ORCHESTRATOR_BLOCK,
   ALLMA_PROCEDURES_BLOCK,
   ALLMA_REPORTING_BLOCK,
 } from "@/lib/allma-prompt";
@@ -1602,6 +1603,55 @@ You are coordinating this emergency from the start, not just answering questions
                   `Answer the latest question in this context. If the user changes subject, follow the new subject and drop the old topic.`,
                 ].join("\n");
 
+        // ---- Working memory (orchestrator): the verified state of THIS
+        // thread, computed here from the canonical history — never from the
+        // model. It lists the task still in progress and every consequential
+        // action already completed, with its tool-verified outcome, so the
+        // model cannot redo a finished action or claim a failed one worked.
+        const completedActions: string[] = [];
+        for (const message of uiMessages) {
+          if (message.role !== "assistant") continue;
+          for (const part of message.parts as Array<{
+            type: string;
+            output?: Record<string, unknown>;
+          }>) {
+            const out = part.output ?? {};
+            if (part.type === "tool-book_hospital_appointment") {
+              completedActions.push(
+                out.booked === true
+                  ? "Appointment booking: BOOKED (tool-verified). Do not book it again."
+                  : "Appointment booking: attempted, NOT booked (a phone fallback was given). Do not claim it was booked.",
+              );
+            } else if (part.type === "tool-send_incident_email") {
+              completedActions.push(
+                out.success === true
+                  ? `Email: SENT${typeof out.to === "string" ? ` to ${out.to}` : ""} (tool-verified). Do not send it again.`
+                  : "Email: a send attempt FAILED. Do not claim any email was sent.",
+              );
+            } else if (part.type === "tool-draft_email") {
+              completedActions.push(
+                "Email: a draft was created (not sent). Do not create the same draft again.",
+              );
+            } else if (part.type === "tool-create_report") {
+              completedActions.push("Report: already filed in this conversation. Do not file it again.");
+            }
+          }
+        }
+        const workingMemoryLines: string[] = [];
+        if (sharedSosActive) {
+          workingMemoryLines.push(
+            "Task in progress: an SOS is ACTIVE in this conversation — coordinate this emergency.",
+          );
+        } else if (flowState.flowLabel) {
+          workingMemoryLines.push(
+            `Task in progress: the "${flowState.flowLabel}" flow, at step ${flowState.step} of ${flowState.totalSteps || "?"} — continue from there, never restart it.`,
+          );
+        }
+        for (const line of [...new Set(completedActions)].slice(-6)) workingMemoryLines.push(line);
+        const workingMemoryBlock = workingMemoryLines.length
+          ? `\n\nWORKING MEMORY — VERIFIED STATE (computed from this conversation's records; trust it over guessing):\n${workingMemoryLines.map((line) => `- ${line}`).join("\n")}`
+          : "";
+
         // ---- Prompt budget: send the compact core always, topic detail only when
         // that topic is actually live. A one-word "hi" no longer pays for the
         // whole 36 KB instruction set.
@@ -1630,6 +1680,7 @@ You are coordinating this emergency from the start, not just answering questions
 - Only treat a message as a new topic when the user clearly changes the subject.`,
           ALLMA_CORE_PROMPT,
           ALLMA_CONTINUITY_BLOCK,
+          ALLMA_ORCHESTRATOR_BLOCK,
         ];
         if (
           isFirstTurn &&
@@ -1866,7 +1917,7 @@ You are coordinating this emergency from the start, not just answering questions
                 ? " This sender is the conversation owner during an active SOS."
                 : " This sender is an authorized Safety Network responder in the shared SOS conversation — brief them on the emergency when they ask."
               : ""
-          }${memoryBlock}${flowBlock}${coordBlock}${intentBlock}${repeatBlock}${topicMemoryBlock}${topicSticky}\n\nRESPONSE RULES: Always write a clear user-facing text reply in this turn. Never return an empty message. Never call case_timeline unless the user is mid-report and needs progress milestones. Never invent unrelated Case Timeline / Done cards. Ask one clarifying question when details are missing instead of guessing.\n\nTURN BUDGET: exactly one reply per turn. Write your one message with its inline markers, then stop and wait for the user. Never continue on your own with extra explanations, tours, or a second question in the same turn.`,
+          }${memoryBlock}${flowBlock}${coordBlock}${intentBlock}${repeatBlock}${topicMemoryBlock}${workingMemoryBlock}${topicSticky}\n\nRESPONSE RULES: Always write a clear user-facing text reply in this turn. Never return an empty message. Never call case_timeline unless the user is mid-report and needs progress milestones. Never invent unrelated Case Timeline / Done cards. Ask one clarifying question when details are missing instead of guessing.\n\nTURN BUDGET: exactly one reply per turn. Write your one message with its inline markers, then stop and wait for the user. Never continue on your own with extra explanations, tours, or a second question in the same turn.`,
 
 
           messages: modelMessages,
