@@ -11,6 +11,7 @@ import {
   isSoftGuidedFlow,
   isAppointmentBookingAsk,
   isBookingFollowUp,
+  isBookingOpenerMessage,
   isBookingEmailAsk,
   isHospitalEmailDraftAsk,
   hospitalEmailDraftReply,
@@ -1145,6 +1146,36 @@ You are coordinating this emergency from the start, not just answering questions
         if (scripted) {
           return replyWithFixedText(scripted, "allma-flow");
         }
+        // "Cancel booking" while a booking is open ENDS the booking — it must
+        // never be read as a clinic name and sent to the booking agent
+        // (Allma, 2026-12-02: tapping Cancel booking ran a booking attempt
+        // for a clinic called "Cancel booking").
+        if (
+          !sharedSosActive &&
+          !emailCardMode &&
+          /^(cancel|stop|end|forget|never ?mind|don'?t book)\b/i.test(intakeText.trim()) &&
+          Boolean(lastAssistantText) &&
+          isBookingOpenerMessage(lastAssistantText)
+        ) {
+          return replyWithFixedText(
+            "No problem — I've cancelled that booking request. Nothing was booked.\n\n::suggest[Find help nearby | First aid | Emergency numbers]",
+            "allma-booking-cancel",
+          );
+        }
+        // A bare "Thanks" right after the email-draft guidance must not
+        // repeat the whole guidance again (Allma, 2026-12-02: after his
+        // email was sent, "Thanks" got the draft instructions repeated).
+        // Close politely instead.
+        if (
+          !sharedSosActive &&
+          /^(thanks|thank you|ok|okay|great|perfect|alright|got it|noted)[.!]?$/i.test(intakeText.trim()) &&
+          /Here is your draft\. Check who it is going to/i.test(lastAssistantText)
+        ) {
+          return replyWithFixedText(
+            "You're welcome! If you need anything else — first aid, a report, or help finding a place — just ask.\n\n::suggest[Find help nearby | First aid | Emergency numbers]",
+            "allma-closing",
+          );
+        }
         // After the booking opener, keep replies in booking — never flip into a
         // nearby-clinic directory search. Only ack real clinic names; never treat
         // "Call the doctor?", "Now", or "book by email" as a hospital name.
@@ -2268,6 +2299,21 @@ You are coordinating this emergency from the start, not just answering questions
                 reportProgress("finding");
                 const details = resolveBookingDetails(bookingSlots ?? {}, bookingProfile);
                 const clinicName = details.clinic || hospital_name;
+                // Validate before acting (Allma, 2026-12-02): a conversational
+                // phrase ("Ok thank you", "Cancel booking") is not a clinic —
+                // never dispatch the booking agent for it.
+                if (!looksLikeClinicName(clinicName)) {
+                  return {
+                    success: false,
+                    status: "failed",
+                    summary: `"${clinicName}" is not a hospital or clinic name, so no booking was attempted. Ask the user which real hospital or clinic they want.`,
+                    hospital: clinicName,
+                    ok: false,
+                    booked: false,
+                    clinic_phone: null,
+                    clinic_email: null,
+                  };
+                }
                 const whenText = details.time || preferred_time;
                 const reasonText = details.reason || reason_for_visit;
                 const patientForForm = details.patientName || patient_name;
@@ -3531,7 +3577,7 @@ You are coordinating this emergency from the start, not just answering questions
                   try {
                     const details = resolveBookingDetails(bookingSlots ?? {}, bookingProfile);
                     const clinicName = details.clinic || "";
-                    if (clinicName) {
+                    if (clinicName && looksLikeClinicName(clinicName)) {
                       const callId = `allma-booking-${Date.now()}`;
                       const input = {
                         hospital_name: clinicName,
