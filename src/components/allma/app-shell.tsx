@@ -753,9 +753,9 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
               type="button"
               onClick={() => setDrawerOpen(true)}
               aria-label="Open menu"
-              className="pointer-events-auto grid h-9 w-9 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              className="pointer-events-auto grid h-11 w-11 place-items-center rounded-full border border-border/40 bg-background/85 text-muted-foreground shadow-sm backdrop-blur transition-colors hover:bg-accent hover:text-foreground"
             >
-              <Menu className="h-[18px] w-[18px]" />
+              <Menu className="h-5 w-5" />
             </button>
 
             {activeSos ? <div className="pointer-events-auto min-w-0"><SosHeaderStatus sos={activeSos} /></div> : isChat ? <div className="flex min-w-0 flex-col items-center justify-center gap-0.5">
@@ -817,8 +817,9 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
           </div>
         </header>
 
-        {isAuthenticated && <ConnectionRequestsBanner />}
+        {isAuthenticated && !isChat && <ConnectionRequestsBanner />}
         {isAuthenticated &&
+          !isChat &&
           !pathname.startsWith("/safety-network") &&
           !pathname.startsWith("/calls") &&
           !pathname.startsWith("/profile") && (
