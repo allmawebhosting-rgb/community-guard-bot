@@ -52,6 +52,7 @@ import type { NearbyPlace } from "@/lib/places.types";
 import { toast } from "sonner";
 import { consumeSosIntent, withTimeout } from "@/lib/sos-intent";
 import { peekActiveChatThread } from "@/lib/active-chat-thread";
+import { locationDeniedThisSession, markLocationDenied, markLocationGranted } from "@/lib/device-location";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -472,6 +473,12 @@ function getLocation(): Promise<LocationInfo> {
       reject(error);
       return;
     }
+    if (locationDeniedThisSession()) {
+      const error = new Error("Location access is turned off.");
+      error.name = "denied";
+      reject(error);
+      return;
+    }
     let best: GeolocationPosition | null = null;
     let settled = false;
     let watchId: number | null = null;
@@ -516,6 +523,7 @@ function getLocation(): Promise<LocationInfo> {
     }, 10000);
     watchId = navigator.geolocation.watchPosition(
       (position) => {
+        markLocationGranted();
         if (!best || position.coords.accuracy < best.coords.accuracy) best = position;
         // A phone GPS fix under 30m is usually good enough for an emergency pin.
         if (position.coords.accuracy <= 30) {
@@ -525,6 +533,7 @@ function getLocation(): Promise<LocationInfo> {
       },
       (err) => {
         window.clearTimeout(timeout);
+        if (err.code === 1) markLocationDenied();
         if (best) void finish(best);
         else {
           const error = new Error(

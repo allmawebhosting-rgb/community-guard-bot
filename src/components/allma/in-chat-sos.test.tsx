@@ -70,6 +70,7 @@ vi.mock("@/lib/active-chat-thread", () => ({
   peekActiveChatThread: () => null,
 }));
 
+import { resetDeviceLocationSessionForTests } from "@/lib/device-location";
 import { InChatSos } from "./in-chat-sos";
 
 const location = {
@@ -166,6 +167,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  resetDeviceLocationSessionForTests();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });

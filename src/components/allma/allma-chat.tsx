@@ -133,6 +133,13 @@ import {
 } from "@/lib/facility-distance";
 import { setSharedUserLocation, useSharedUserLocation } from "@/lib/user-location-store";
 import {
+  locationDeniedThisSession,
+  messageRequestsDeviceLocation,
+  requestDeviceLocation,
+  watchGrantedDeviceLocation,
+} from "@/lib/device-location";
+import { messageTimeLabel } from "@/lib/chat-time";
+import {
   BOOKING_START_STEPS,
   humanizeBookingStep,
   humanizeBookingSteps,
@@ -1923,28 +1930,14 @@ export function AllmaChat({
   // later in the same conversation can be linked to the real evidence objects.
   const evidencePathsRef = useRef<Array<{ path: string; mediaType: string }>>([]);
 
-  // Latest device GPS, only when the user already granted location permission.
+  // Latest device GPS. A watch starts only after the user has already allowed
+  // location — opening the chat or focusing the composer must not prompt.
   const coordsRef = useRef<{ latitude: number; longitude: number } | null>(null);
   useEffect(() => {
-    if (!("geolocation" in navigator)) return;
-    let watchId: number | null = null;
-    const start = () => {
-      watchId = navigator.geolocation.watchPosition(
-        (pos) => {
-          coordsRef.current = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
-          setSharedUserLocation(pos.coords.latitude, pos.coords.longitude);
-        },
-        () => {},
-        { enableHighAccuracy: true, maximumAge: 60000, timeout: 20000 },
-      );
-    };
-    const perms = (navigator as Navigator & { permissions?: Permissions }).permissions;
-    if (perms?.query) {
-      perms.query({ name: "geolocation" as PermissionName }).then((r) => { if (r.state !== "denied") start(); }).catch(start);
-    } else {
-      start();
-    }
-    return () => { if (watchId != null) navigator.geolocation.clearWatch(watchId); };
+    return watchGrantedDeviceLocation((fix) => {
+      coordsRef.current = { latitude: fix.latitude, longitude: fix.longitude };
+      setSharedUserLocation(fix.latitude, fix.longitude);
+    });
   }, []);
 
   const composerRecipientRef = useRef<ChatRecipient>(composerRecipient);
@@ -2622,7 +2615,25 @@ export function AllmaChat({
   }, [sosIsActive, sosRoom, threadId, user?.id, queryClient, setMessages]);
 
   const send = useCallback(
-    (text: string, overrideAttachments?: Attachment[]) => {
+    (text: string, overrideAttachments?: Attachment[], locationReady = false) => {
+      const preview = text.trim();
+      const goingToAllma = !(sosIsActive && composerRecipient === "responders");
+      if (
+        !locationReady &&
+        goingToAllma &&
+        messageRequestsDeviceLocation(preview) &&
+        !coordsRef.current &&
+        !locationDeniedThisSession()
+      ) {
+        void requestDeviceLocation().then((fix) => {
+          if (fix) {
+            coordsRef.current = { latitude: fix.latitude, longitude: fix.longitude };
+            setSharedUserLocation(fix.latitude, fix.longitude);
+          }
+          send(text, overrideAttachments, true);
+        });
+        return;
+      }
       const trimmed = text.trim();
       const files = overrideAttachments ?? attachments;
       // During an SOS everyone in the room — the person in need and the
@@ -3366,22 +3377,23 @@ export function AllmaChat({
   }, [attachMenuOpen]);
 
   const shareLocation = useCallback(() => {
-
-    if (!("geolocation" in navigator)) {
-      toast.error("Location not available on this device.");
+    if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
+      toast.message("Location isn't available on this device. Type your town or area and I'll search there.");
       return;
     }
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        coordsRef.current = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
-        setSharedUserLocation(pos.coords.latitude, pos.coords.longitude);
-        send(
-          `My current location is: ${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}`,
-        );
-      },
-      () => toast.error("Location permission denied."),
-      { enableHighAccuracy: true, timeout: 10000 },
-    );
+    if (locationDeniedThisSession()) {
+      toast.message("Location is off for this visit. Type your town or area and I'll search there.");
+      return;
+    }
+    void requestDeviceLocation().then((fix) => {
+      if (!fix) {
+        toast.message("Location is off for this visit. Type your town or area and I'll search there.");
+        return;
+      }
+      coordsRef.current = { latitude: fix.latitude, longitude: fix.longitude };
+      setSharedUserLocation(fix.latitude, fix.longitude);
+      send(`My current location is: ${fix.latitude.toFixed(5)}, ${fix.longitude.toFixed(5)}`);
+    });
   }, [send]);
 
   const messagesRef = useRef(messages);
@@ -3914,7 +3926,7 @@ export function AllmaChat({
       ) : null}
 
       {isEmpty && visibleSosMessages.length === 0 && !sosIsActive ? (
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pt-32 lg:pt-0">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pt-36 lg:pt-0">
           <div className="mx-auto w-full px-0 lg:px-0">
             <AssistantHero onSelect={send} />
           </div>
@@ -4254,7 +4266,7 @@ export function AllmaChat({
                                 {part.text}
                               </p>
                               <span className="mt-1 text-[11px] leading-none text-muted-foreground" suppressHydrationWarning>
-                                {new Date((message as { createdAt?: string | Date }).createdAt ?? Date.now()).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+                                {messageTimeLabel(message.id, (message as { createdAt?: string | Date }).createdAt)}
                               </span>
                               {sosIsActive ? (
                                 <button
@@ -4407,6 +4419,12 @@ export function AllmaChat({
                     </BookingLiveProgressContext.Provider>
                     </IncidentContext.Provider>
                   </MessageContent>
+
+                  {message.role === "assistant" ? (
+                    <span className="mt-1 text-[11px] leading-none text-muted-foreground" suppressHydrationWarning>
+                      {messageTimeLabel(message.id, (message as { createdAt?: string | Date }).createdAt)}
+                    </span>
+                  ) : null}
 
                   {/* Actions only on the latest finished reply — avoids a row of Copy/Listen on every bubble. */}
                   {message.role === "assistant" &&
