@@ -1134,7 +1134,7 @@ You are coordinating this emergency from the start, not just answering questions
           : BOOKING_OPENER;
         const scripted = sharedSosActive || emailCardMode
           ? null
-          : hasSharedAssistantHistory
+          : hasSharedAssistantHistory || priorAssistantMessages.length > 0
             ? isAppointmentBookingAsk(intakeText) &&
               !isBookingEmailAsk(intakeText) &&
               intakeText.trim().length < 100 &&
