@@ -47,7 +47,7 @@ export function MascotAvatar({ className, bare = false }: { className?: string; 
         className,
       )}
     >
-      <img src={robot} alt="" width={36} height={36} loading="lazy" className="h-[130%] w-[130%] translate-y-[12%] object-contain" />
+      <img src={robot} alt="" width={36} height={36} loading="lazy" className={bare ? "h-[155%] w-[155%] translate-y-[16%] object-contain" : "h-[130%] w-[130%] translate-y-[12%] object-contain"} />
     </span>
   );
 }
