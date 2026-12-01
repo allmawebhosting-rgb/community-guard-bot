@@ -759,18 +759,20 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
               <Menu className="h-5 w-5" />
             </button>
 
-            {activeSos ? <div className="pointer-events-auto min-w-0"><SosHeaderStatus sos={activeSos} /></div> : isChat ? <div className="flex min-w-0 flex-col items-center justify-center gap-1">
-              <MascotAvatar bare className="h-16 w-16" />
-              <div className="flex flex-col items-center gap-0.5 rounded-2xl border border-border/40 bg-background/85 px-3 py-1 shadow-sm backdrop-blur">
-              <p className="text-[13px] font-bold leading-tight">Allma</p>
+            {activeSos ? <div className="pointer-events-auto min-w-0"><SosHeaderStatus sos={activeSos} /></div> : isChat ? <div className="flex w-full min-w-0 flex-col items-center justify-center gap-1">
+              <span className={cn("inline-flex", activity && "bot-working")}>
+                <MascotAvatar bare className={cn("h-16 w-16", activity && "bot-working-ring")} />
+              </span>
+              <div className="flex min-w-0 max-w-full flex-col items-center gap-0.5 rounded-2xl border border-border/40 bg-background/85 px-3 py-1 shadow-sm backdrop-blur">
+              <p className="max-w-full truncate text-[13px] font-bold leading-tight">Allma</p>
               {activity ? (
-                <p className="flex max-w-full items-center gap-1.5 text-[11px] font-semibold leading-tight text-chat-accent" role="status" aria-live="polite">
+                <p className="flex w-full min-w-0 items-center justify-center gap-1.5 text-[11px] font-semibold leading-tight text-chat-accent" role="status" aria-live="polite">
                   <span className="flex shrink-0 items-center gap-[3px]" aria-hidden>
                     <span className="h-1 w-1 animate-bounce rounded-full bg-current" style={{ animationDelay: "0ms" }} />
                     <span className="h-1 w-1 animate-bounce rounded-full bg-current" style={{ animationDelay: "150ms" }} />
                     <span className="h-1 w-1 animate-bounce rounded-full bg-current" style={{ animationDelay: "300ms" }} />
                   </span>
-                  <span className="truncate">{activity}</span>
+                  <span className="min-w-0 truncate">{activity}</span>
                 </p>
               ) : (
                 <p className="flex items-center gap-1.5 text-[11px] leading-tight text-muted-foreground">
