@@ -988,7 +988,7 @@ function FacilityResults({ output, onSend }: { output: Record<string, unknown>; 
               ))}
             </div>
           ) : null}
-          <div className="grid min-w-0 grid-cols-1 gap-2 lg:grid-cols-2">
+          <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 2xl:grid-cols-3">
             {visible.map((facility, index) => {
               const lat = Number(facility.lat ?? facility.latitude);
               const lng = Number(facility.lng ?? facility.longitude);
@@ -1037,9 +1037,9 @@ function FacilityResults({ output, onSend }: { output: Record<string, unknown>; 
                 });
               };
               return (
-                <div key={index} className="flex min-w-0 items-start gap-3 overflow-hidden rounded-2xl border border-border/60 bg-card p-3">
+                <div key={index} className="flex h-full min-w-0 items-stretch gap-3 overflow-hidden rounded-2xl border border-border/60 bg-card p-3">
                   <PlaceThumb photo={photo} type={String(facility.facility_type ?? t)} />
-                  <div className="min-w-0 flex-1">
+                  <div className="flex min-w-0 flex-1 flex-col">
                     <div className="mb-1 flex flex-wrap items-center gap-1.5">
                       {label ? (
                         <span className="inline-block rounded-full bg-chat-user px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-chat-accent">
@@ -1067,8 +1067,12 @@ function FacilityResults({ output, onSend }: { output: Record<string, unknown>; 
                     {/* Actions sit in a balanced 2-column grid (Allma,
                         2026-12-01: the old flex-wrap stretched each button
                         to a full-width row, making every card very long).
-                        An odd last button spans both columns. */}
-                    <div className="mt-2.5 grid grid-cols-2 gap-2">
+                        An odd last button spans both columns. On desktop
+                        the cards also MATCH: the grid fills the width with
+                        2–3 cards per row, every card in a row stretches to
+                        the same height, and the actions pin to the bottom
+                        (mt-auto) so the buttons line up across the row. */}
+                    <div className="mt-auto grid grid-cols-2 gap-2 pt-2.5">
                       {phone ? (
                         <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className="inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-background px-3 text-[13px] font-semibold text-foreground">
                           <Phone className="h-3.5 w-3.5 shrink-0" /> Call
