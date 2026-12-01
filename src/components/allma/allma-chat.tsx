@@ -1064,9 +1064,13 @@ function FacilityResults({ output, onSend }: { output: Record<string, unknown>; 
                     </div>
                     <p className="truncate text-[15px] font-semibold leading-snug text-foreground">{String(facility.name)}</p>
                     {meta ? <p className="mt-0.5 truncate text-[12.5px] leading-5 text-muted-foreground">{meta}</p> : null}
-                    <div className="mt-2.5 flex flex-wrap gap-2">
+                    {/* Actions sit in a balanced 2-column grid (Allma,
+                        2026-12-01: the old flex-wrap stretched each button
+                        to a full-width row, making every card very long).
+                        An odd last button spans both columns. */}
+                    <div className="mt-2.5 grid grid-cols-2 gap-2">
                       {phone ? (
-                        <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className="inline-flex h-9 min-w-0 flex-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-background px-3 text-[13px] font-semibold text-foreground">
+                        <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className="inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-background px-3 text-[13px] font-semibold text-foreground">
                           <Phone className="h-3.5 w-3.5 shrink-0" /> Call place
                         </a>
                       ) : null}
@@ -1075,7 +1079,7 @@ function FacilityResults({ output, onSend }: { output: Record<string, unknown>; 
                         target="_blank"
                         rel="noreferrer"
                         onClick={guideHere}
-                        className="inline-flex h-9 min-w-0 flex-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-chat-accent px-3 text-[13px] font-semibold text-chat-accent-foreground"
+                        className={cn("inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-chat-accent px-3 text-[13px] font-semibold text-chat-accent-foreground", !phone && !onSend && "col-span-2")}
                       >
                         <Navigation className="h-3.5 w-3.5 shrink-0" /> Guide me here
                       </a>
@@ -1084,14 +1088,14 @@ function FacilityResults({ output, onSend }: { output: Record<string, unknown>; 
                           <button
                             type="button"
                             onClick={() => onSend(`Book an appointment at ${facilityName}`)}
-                            className="inline-flex h-9 min-w-0 flex-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-background px-3 text-[13px] font-semibold text-foreground"
+                            className="inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-background px-3 text-[13px] font-semibold text-foreground"
                           >
                             <Calendar className="h-3.5 w-3.5 shrink-0" /> Book appointment
                           </button>
                           <button
                             type="button"
                             onClick={() => onSend(`Write an email to ${facilityName}`)}
-                            className="inline-flex h-9 min-w-0 flex-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-background px-3 text-[13px] font-semibold text-foreground"
+                            className={cn("inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-background px-3 text-[13px] font-semibold text-foreground", !phone && "col-span-2")}
                           >
                             <Mail className="h-3.5 w-3.5 shrink-0" /> Email
                           </button>
