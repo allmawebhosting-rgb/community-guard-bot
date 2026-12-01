@@ -1056,14 +1056,14 @@ function FacilityResults({ output, onSend }: { output: Record<string, unknown>; 
                         </span>
                       ) : null}
                       {distanceText ? (
-                        <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-bold tracking-wide text-muted-foreground">
+                        <span className="whitespace-nowrap rounded-full bg-secondary px-2 py-0.5 text-[10px] font-bold tracking-wide text-muted-foreground">
                           {distanceText}
                           {fromLabel ? ` ${fromLabel}` : ""}
                         </span>
                       ) : null}
                     </div>
-                    <p className="truncate text-[15px] font-semibold leading-snug text-foreground">{String(facility.name)}</p>
-                    {meta ? <p className="mt-0.5 truncate text-[12.5px] leading-5 text-muted-foreground">{meta}</p> : null}
+                    <p className="line-clamp-2 text-[15px] font-semibold leading-snug text-foreground">{String(facility.name)}</p>
+                    {meta ? <p className="mt-0.5 line-clamp-2 text-[12.5px] leading-5 text-muted-foreground">{meta}</p> : null}
                     {/* Actions sit in a balanced 2-column grid (Allma,
                         2026-12-01: the old flex-wrap stretched each button
                         to a full-width row, making every card very long).
