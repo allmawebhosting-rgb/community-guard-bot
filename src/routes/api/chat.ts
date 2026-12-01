@@ -1819,6 +1819,19 @@ You are coordinating this emergency from the start, not just answering questions
           if (!webSearchReady) {
             entries = entries.filter(([name]) => name !== "web_search");
           }
+          // recall_history searches EARLIER conversations only. Offered on an
+          // ordinary in-chat question, the model calls it for facts already in
+          // this conversation, gets nothing new, and can end the turn with no
+          // reply at all (the empty turn is then filled by the generic menu).
+          // Offer it only when the user actually asks about an earlier
+          // conversation; in-chat facts are answered from the history itself.
+          if (
+            !/\b(last (time|week|month|year)|previous|earlier|what did i|do you remember|remember when|last report|history)\b/i.test(
+              intakeText,
+            )
+          ) {
+            entries = entries.filter(([name]) => name !== "recall_history");
+          }
           return Object.fromEntries(entries) as T;
         };
 
