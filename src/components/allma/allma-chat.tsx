@@ -692,6 +692,9 @@ function AutoScrollToAnswer({ messages, busy }: { messages: UIMessage[]; busy: b
   const lastRole = lastMessage?.role ?? null;
   const prevLastIdRef = useRef<string | null>(null);
   const prevBusyRef = useRef(false);
+  // TEMPORARY DEBUG BADGE (remove after diagnosis): shows whether this
+  // helper mounts, sees busy transitions, and fires its pins in production.
+  const [debug, setDebug] = useState("mounted");
 
   useEffect(() => {
     const isNewMessage = Boolean(lastId && lastId !== prevLastIdRef.current);
@@ -699,15 +702,12 @@ function AutoScrollToAnswer({ messages, busy }: { messages: UIMessage[]; busy: b
     const wasBusy = prevBusyRef.current;
     prevBusyRef.current = busy;
     const justFinished = wasBusy && !busy && lastRole === "assistant";
+    const el = scrollRef.current;
+    setDebug(
+      `b=${busy ? 1 : 0} new=${isNewMessage ? 1 : 0} fin=${justFinished ? 1 : 0} st=${el ? Math.round(el.scrollTop) : -1}/${el ? el.scrollHeight : -1}`,
+    );
     if (!isNewMessage && !justFinished) return;
     scrollToBottom();
-    // One-shot scroll calls (the library's, and a direct scrollTop write)
-    // were both silently overridden in the live app while the answer's
-    // cards/sources were still laying out — three live tests in a row left
-    // the view stuck up. So hold the pin for a short window: re-apply the
-    // bottom position until the layout settles, then let go. Once the view
-    // rests at the bottom, the library's own stickiness takes over again.
-    const el = scrollRef.current;
     if (!el) return;
     const startedAt = Date.now();
     const interval = window.setInterval(() => {
@@ -717,7 +717,11 @@ function AutoScrollToAnswer({ messages, busy }: { messages: UIMessage[]; busy: b
     return () => window.clearInterval(interval);
   }, [lastId, busy, lastRole, scrollToBottom, scrollRef]);
 
-  return null;
+  return (
+    <div className="pointer-events-none fixed bottom-24 left-2 z-[9999] rounded bg-black/70 px-2 py-1 text-[10px] font-mono text-white">
+      AS {debug}
+    </div>
+  );
 }
 
 function roleLabel(role?: string) {
