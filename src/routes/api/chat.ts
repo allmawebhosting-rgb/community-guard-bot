@@ -2018,7 +2018,11 @@ You are coordinating this emergency from the start, not just answering questions
           stopWhen: emailCardMode || bookingReadyToRun
             ? [stepCountIs(1)]
             : webSearchReady || (requireNearbyHelp && emergencyIncident)
-              ? [stepCountIs(2)]
+              ? // 3 steps, not 2: on search turns the model often spends a
+                // second step on another search call; with 2 steps no step
+                // remained for the written answer and the guard served raw
+                // search snippets (including junk results) as the reply.
+                [stepCountIs(3)]
               : // 3 steps, not 2: if the model spends two steps on tools
                 // (e.g. remember + recall), a third step remains for the
                 // text answer — with 2, tool-only turns ended empty and the
