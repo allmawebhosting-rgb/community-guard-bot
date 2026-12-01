@@ -82,6 +82,14 @@ export function searchFallbackText(output: WebSearchToolOutput | null): string {
   const snippets = (output.results ?? [])
     .map((item) => item.snippet?.trim() ?? "")
     .filter(Boolean)
+    // Never compose the reply from a browser error page, a cookie/JS wall
+    // or a widget text dump that slipped through as a "result".
+    .filter(
+      (snippet) =>
+        !/no information is available for this page|quickly find what you'?re looking for on the internet|please enable javascript|enable javascript to (view|continue)|javascript is (disabled|required)|--{3,}/i.test(
+          snippet,
+        ) && !/^advertisement\b/i.test(snippet),
+    )
     .slice(0, 2);
   if (!snippets.length) {
     return "I searched but did not find anything reliable on that. Try rephrasing, or check the official source directly.";

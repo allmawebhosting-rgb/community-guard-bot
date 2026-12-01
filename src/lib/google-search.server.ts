@@ -61,6 +61,20 @@ function clean(value: unknown, max: number): string {
   return typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "";
 }
 
+/**
+ * Search rows that are really browser error pages, cookie/JS walls or widget
+ * text dumps. One junk row at the top poisons everything downstream: the
+ * model's answer, the composed fallback and the source chips (seen live: a
+ * Chrome "No information is available for this page" text served as the
+ * answer to a hospital search).
+ */
+const JUNK_RESULT_RE =
+  /no information is available for this page|quickly find what you'?re looking for on the internet|please enable javascript|enable javascript to (view|continue)|javascript is (disabled|required)|--{3,}/i;
+
+function isJunkResult(title: string, snippet: string): boolean {
+  return JUNK_RESULT_RE.test(title) || JUNK_RESULT_RE.test(snippet) || /^advertisement\b/i.test(snippet);
+}
+
 /** Keeps only http(s) links, drops duplicates and empty rows, and fills in the source host. */
 export function normalizeResults(rows: unknown[], limit: number): SearchResultItem[] {
   const seen = new Set<string>();
@@ -72,11 +86,13 @@ export function normalizeResults(rows: unknown[], limit: number): SearchResultIt
     const host = hostOf(link);
     const title = clean(item.title, 160);
     if (!host || !title || seen.has(link)) continue;
+    const snippet = clean(item.snippet ?? item.content, 320);
+    if (isJunkResult(title, snippet)) continue;
     seen.add(link);
     out.push({
       title,
       link,
-      snippet: clean(item.snippet ?? item.content, 320),
+      snippet,
       source: clean(item.source, 60) || host,
       publishedDate: clean(item.date ?? item.publishedDate ?? item.published_date, 40) || undefined,
     });
