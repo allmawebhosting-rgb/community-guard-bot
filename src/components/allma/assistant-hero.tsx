@@ -23,7 +23,7 @@ export function AssistantHero({ onSelect, className }: { onSelect: (prompt: stri
   );
   return (
     <div className={cn("mx-auto w-full max-w-2xl lg:max-w-5xl lg:pt-6", className)}>
-      <div className="relative -mb-10 overflow-hidden sm:mx-4 sm:mt-4 sm:rounded-[2rem]">
+      <div className="landing-hero-media relative -mb-10 overflow-hidden sm:mx-4 sm:mt-4 sm:rounded-[2rem]">
         <motion.img src={heroImg} alt="Allma, your safety assistant" width={1024} height={768} initial={{ scale: 1.08 }} animate={{ scale: [1.08, 1.15, 1.08], y: [0, -6, 0] }} transition={{ duration: 9, repeat: Infinity, ease: "easeInOut" }} className="h-[17dvh] max-h-60 lg:h-56 lg:max-h-none [@media(max-height:700px)]:h-[12dvh] w-full object-cover object-[center_30%]" />
       </div>
       <div className="relative rounded-t-[2.25rem] bg-background px-4 pb-3 pt-5 sm:mx-4 sm:rounded-[2rem]">
@@ -74,7 +74,7 @@ export function AssistantHero({ onSelect, className }: { onSelect: (prompt: stri
                   <ChevronRight aria-hidden className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
                 </span>
                 <span className="mt-2.5 text-[15px] font-bold leading-tight text-foreground">{m?.title ?? action.label}</span>
-                <span className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-muted-foreground [@media(max-height:700px)]:hidden">{m?.desc ?? action.description}</span>
+                <span className="landing-hero-desc mt-0.5 line-clamp-2 text-[12px] leading-snug text-muted-foreground [@media(max-height:700px)]:hidden">{m?.desc ?? action.description}</span>
               </motion.button>
             );
           })}
