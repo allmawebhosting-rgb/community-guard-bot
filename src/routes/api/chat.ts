@@ -1154,8 +1154,8 @@ You are coordinating this emergency from the start, not just answering questions
           !sharedSosActive &&
           !emailCardMode &&
           /^(cancel|stop|end|forget|never ?mind|don'?t book)\b/i.test(intakeText.trim()) &&
-          Boolean(lastAssistantText) &&
-          isBookingOpenerMessage(lastAssistantText)
+          Boolean(lastAssistantFullText) &&
+          isBookingOpenerMessage(lastAssistantFullText)
         ) {
           return replyWithFixedText(
             "No problem — I've cancelled that booking request. Nothing was booked.\n\n::suggest[Find help nearby | First aid | Emergency numbers]",
@@ -1169,7 +1169,7 @@ You are coordinating this emergency from the start, not just answering questions
         if (
           !sharedSosActive &&
           /^(thanks|thank you|ok|okay|great|perfect|alright|got it|noted)[.!]?$/i.test(intakeText.trim()) &&
-          /Here is your draft\. Check who it is going to/i.test(lastAssistantText)
+          /Here is your draft\. Check who it is going to/i.test(lastAssistantFullText)
         ) {
           return replyWithFixedText(
             "You're welcome! If you need anything else — first aid, a report, or help finding a place — just ask.\n\n::suggest[Find help nearby | First aid | Emergency numbers]",
