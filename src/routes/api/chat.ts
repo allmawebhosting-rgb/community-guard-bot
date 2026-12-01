@@ -1841,6 +1841,26 @@ You are coordinating this emergency from the start, not just answering questions
           if (!/\bremember\b|\bsave (this|that|it|my)\b|\bnote (that|this|it)\b|don'?t forget/i.test(intakeText)) {
             entries = entries.filter(([name]) => name !== "remember");
           }
+          // Draft and report-lookup tools belong to reporting flows. Offered
+          // on ordinary conversation turns, the model fires them at random —
+          // a simple correction became save_draft / get_draft / match_reports
+          // calls, leaking tool errors into replies and ending turns with no
+          // answer. Keep them for report contexts only: a guided flow is
+          // active, the user is reporting, or they ask about their reports,
+          // a draft, resuming, or lost & found matches.
+          const reportContext =
+            Boolean(flowState.flowLabel) ||
+            isReporting ||
+            /\b(report|draft|resume|my reports|status of|match|matches|lost|found)\b/i.test(intakeText);
+          if (!reportContext) {
+            entries = entries.filter(
+              ([name]) =>
+                name !== "save_draft" &&
+                name !== "get_draft" &&
+                name !== "my_reports" &&
+                name !== "match_reports",
+            );
+          }
           return Object.fromEntries(entries) as T;
         };
 
