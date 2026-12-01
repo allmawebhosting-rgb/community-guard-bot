@@ -2015,6 +2015,16 @@ You are coordinating this emergency from the start, not just answering questions
           ...(forcedToolName
             ? { toolChoice: { type: "tool" as const, toolName: forcedToolName } }
             : {}),
+          // On web-search turns the live model loops web_search instead of
+          // answering (3 identical searches, no text — the guard then served
+          // raw snippets as the reply). After the first step, take the tools
+          // away so the model must write its answer from the results it has.
+          ...(webSearchReady
+            ? {
+                prepareStep: ({ stepNumber }: { stepNumber: number }) =>
+                  stepNumber >= 1 ? { toolChoice: { type: "none" as const } } : {},
+              }
+            : {}),
           stopWhen: emailCardMode || bookingReadyToRun
             ? [stepCountIs(1)]
             : webSearchReady || (requireNearbyHelp && emergencyIncident)
