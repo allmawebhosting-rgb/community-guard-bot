@@ -201,6 +201,25 @@ function modelFacingMessages(messages: UIMessage[]): UIMessage[] {
 }
 
 /**
+ * The model sometimes writes a tool call as raw JSON text instead of calling
+ * the tool — typically when the tool it wants is not in this turn's offered
+ * set (seen live: a prepare_emergency_dispatch JSON block printed in a reply
+ * about a clinic's availability, and get_draft JSON in a plain conversation).
+ * That JSON must never reach the user or the saved history: cut the text at
+ * the start of the leaked call and drop the rest of that text part.
+ */
+const LEAKED_TOOL_JSON_RE = /\{\s*"name"\s*:\s*"[a-zA-Z_][a-zA-Z0-9_]*"\s*,\s*"parameters"\s*:/;
+
+function stripLeakedToolJson(text: string): string {
+  const match = LEAKED_TOOL_JSON_RE.exec(text);
+  if (!match) return text;
+  return text
+    .slice(0, match.index)
+    .replace(/```(?:json)?\s*$/i, "")
+    .trimEnd();
+}
+
+/**
  * Drop blocks the model repeated across (or within) this reply's text parts,
  * so the persisted/shared copy — and the history the model reads next turn —
  * shows each block once, matching what the chat UI renders.
@@ -3345,6 +3364,11 @@ You are coordinating this emergency from the start, not just answering questions
             };
             const draftCallIds = new Set<string>();
             let draftCardShown = false;
+            // Leaked-tool-JSON guard: hold back the tail of each text block
+            // so a tool call the model writes as raw JSON text can be cut
+            // BEFORE any of it reaches the client (see stripLeakedToolJson).
+            const textHold = new Map<string, { pending: string; cut: boolean }>();
+            const TEXT_HOLD_CHARS = 48;
             const bookingCalls = new Map<string, { hospital: string; time: string }>();
             let bookingOutcome: { text: string } | null = null;
             const emptyReplyGuard = new TransformStream<UIMessageChunk, UIMessageChunk>({
@@ -3400,9 +3424,50 @@ You are coordinating this emergency from the start, not just answering questions
                   if (emergencyCard) for (const open of emergencyCard.open()) controller.enqueue(open as UIMessageChunk);
                   return;
                 }
-                if (chunk.type === "text-delta" && chunk.delta.trim()) {
-                  streamedText = true;
-                  if (takeoverOpener && !takeoverSent) emitTakeover(controller);
+                if (chunk.type === "text-start") {
+                  textHold.set(chunk.id, { pending: "", cut: false });
+                  controller.enqueue(chunk);
+                  return;
+                }
+                if (chunk.type === "text-delta") {
+                  let hold = textHold.get(chunk.id);
+                  if (!hold) {
+                    hold = { pending: "", cut: false };
+                    textHold.set(chunk.id, hold);
+                  }
+                  if (hold.cut) return;
+                  hold.pending += chunk.delta;
+                  const leakAt = hold.pending.search(LEAKED_TOOL_JSON_RE);
+                  if (leakAt >= 0) {
+                    hold.pending = stripLeakedToolJson(hold.pending);
+                    hold.cut = true;
+                  }
+                  if (hold.pending.length > TEXT_HOLD_CHARS) {
+                    const emit = hold.pending.slice(0, hold.pending.length - TEXT_HOLD_CHARS);
+                    hold.pending = hold.pending.slice(hold.pending.length - TEXT_HOLD_CHARS);
+                    if (emit.trim()) {
+                      streamedText = true;
+                      if (takeoverOpener && !takeoverSent) emitTakeover(controller);
+                    }
+                    controller.enqueue({ type: "text-delta", id: chunk.id, delta: emit });
+                  }
+                  return;
+                }
+                if (chunk.type === "text-end") {
+                  const hold = textHold.get(chunk.id);
+                  textHold.delete(chunk.id);
+                  if (hold && hold.pending) {
+                    const rest = stripLeakedToolJson(hold.pending);
+                    if (rest) {
+                      if (rest.trim()) {
+                        streamedText = true;
+                        if (takeoverOpener && !takeoverSent) emitTakeover(controller);
+                      }
+                      controller.enqueue({ type: "text-delta", id: chunk.id, delta: rest });
+                    }
+                  }
+                  controller.enqueue(chunk);
+                  return;
                 }
                 controller.enqueue(chunk);
               },
@@ -3621,6 +3686,12 @@ You are coordinating this emergency from the start, not just answering questions
             if (!userId || !threadId) return;
 
             let parts = dedupeAssistantParts(responseMessage.parts);
+            // Never persist a leaked tool-call JSON block in the saved copy.
+            parts = parts.map((p) =>
+              p.type === "text" && typeof (p as { text?: unknown }).text === "string"
+                ? { ...p, text: stripLeakedToolJson((p as { text: string }).text) }
+                : p,
+            ) as typeof parts;
             if (!assistantHasVisibleText(parts as Array<{ type: string; text?: string }>)) {
               parts = [
                 ...parts,
