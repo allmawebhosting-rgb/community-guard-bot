@@ -703,8 +703,21 @@ function AutoScrollToAnswer({ messages, busy }: { messages: UIMessage[]; busy: b
     prevBusyRef.current = busy;
     const justFinished = wasBusy && !busy && lastRole === "assistant";
     const el = scrollRef.current;
+    // Scan the document for every element that can actually scroll, so we
+    // can see which one the user really scrolls vs the one this context
+    // controls.
+    const scrollers: string[] = [];
+    document.querySelectorAll("div, main, section").forEach((node) => {
+      const d = node as HTMLElement;
+      if (d.scrollHeight > d.clientHeight + 50 && scrollers.length < 6) {
+        const cls = (d.className || "").toString().slice(0, 28);
+        scrollers.push(
+          `${d.tagName}.${cls}:${Math.round(d.scrollTop)}/${d.scrollHeight}/${d.clientHeight}`,
+        );
+      }
+    });
     setDebug(
-      `b=${busy ? 1 : 0} new=${isNewMessage ? 1 : 0} fin=${justFinished ? 1 : 0} st=${el ? Math.round(el.scrollTop) : -1}/${el ? el.scrollHeight : -1}`,
+      `b=${busy ? 1 : 0} new=${isNewMessage ? 1 : 0} fin=${justFinished ? 1 : 0} ctx=${el ? Math.round(el.scrollTop) : -1}/${el ? el.scrollHeight : -1} win=${Math.round(window.scrollY)} | ${scrollers.join(" ¦ ")}`,
     );
     if (!isNewMessage && !justFinished) return;
     scrollToBottom();
@@ -718,7 +731,7 @@ function AutoScrollToAnswer({ messages, busy }: { messages: UIMessage[]; busy: b
   }, [lastId, busy, lastRole, scrollToBottom, scrollRef]);
 
   return (
-    <div className="pointer-events-none fixed bottom-24 left-2 z-[9999] rounded bg-black/70 px-2 py-1 text-[10px] font-mono text-white">
+    <div className="pointer-events-none fixed bottom-24 left-2 z-[9999] max-w-[92vw] whitespace-pre-wrap break-all rounded bg-black/70 px-2 py-1 font-mono text-[10px] text-white">
       AS {debug}
     </div>
   );
