@@ -74,10 +74,25 @@ export function looksLikeClinicName(text: string) {
   if (isAppointmentBookingAsk(t)) return false;
   // Explicit medical place words, or a short multi-word proper name.
   if (
-    /\b(hospital|clinic|chambers|medical|health\s*cent(?:re|er)|referral|doctors?)\b/i.test(t)
+    /\b(hospital|clinic|chambers|medical|health\s*cent(?:re|er)|referral|doctors?|pharmacy|dental|optical|maternity|laborator)\b/i.test(t)
   ) {
     return true;
   }
+  // Conversational filler is never a clinic name, however it is phrased:
+  // "Ok thank you", "Go ahead" and "Cancel booking" all passed the
+  // proper-name path below and were sent to the booking agent as clinics
+  // (Allma, 2026-12-02). If every word is filler, it is not a name.
+  const FILLER_WORDS = new Set([
+    "ok", "okay", "yes", "yeah", "yep", "yup", "sure", "thanks", "thank", "you", "please",
+    "alright", "all", "right", "fine", "great", "good", "go", "ahead", "proceed", "continue",
+    "now", "then", "well", "so", "and", "the", "a", "an", "it", "is", "do", "that", "this",
+    "me", "i", "will", "just", "really", "very", "much", "appreciate", "appreciated",
+    "awesome", "perfect", "nice", "cool", "got", "understood", "noted", "done", "cancel",
+    "cancelled", "stop", "never", "mind", "forget", "no", "nope", "not", "anything", "else",
+    "nothing", "more", "anymore", "booking", "book", "appointment",
+  ]);
+  const tokens = t.toLowerCase().replace(/[^a-z' ]/g, " ").split(/\s+/).filter(Boolean);
+  if (tokens.length > 0 && tokens.every((w) => FILLER_WORDS.has(w))) return false;
   // "Jinja Main", "Mulago", "Nsambya" — letters/spaces/hyphens only, 1–6 words.
   if (!/^[A-Za-z0-9][A-Za-z0-9 .'-]*$/.test(t)) return false;
   const words = t.split(/\s+/);
