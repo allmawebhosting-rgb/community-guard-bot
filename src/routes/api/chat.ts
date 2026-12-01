@@ -253,7 +253,7 @@ const FACILITY_CARDS_NOTE =
  * another. (The Mulago bug was three copies of this idea disagreeing.)
  */
 const EXPLICIT_WEB_SEARCH_RE =
-  /\bsearch\s+(google|the\s+web|the\s+internet|online)\b|\bgoogle\s+search\b|\bsearch\s+google\b/i;
+  /\bsearch\s+(?:on\s+)?(?:google|the\s+web|the\s+internet|online)\b|\bgoogle\s+search\b|\bsearch\s+google\b/i;
 
 function isExplicitWebSearch(text: string): boolean {
   return EXPLICIT_WEB_SEARCH_RE.test(text);
@@ -1054,11 +1054,20 @@ You are coordinating this emergency from the start, not just answering questions
           }
           return null;
         })();
-        const bookingFollowUp = Boolean(bookingResume) || isBookingFollowUp(intakeText, lastAssistantFullText);
+        // An explicit new intent breaks booking stickiness: after a booking
+        // outcome, "Can you search on google?" is a search ask, not a booking
+        // answer — without this, any short reply kept the booking flow (and
+        // its agent) in charge of the turn.
+        const bookingFollowUp =
+          Boolean(bookingResume) ||
+          (isBookingFollowUp(intakeText, lastAssistantFullText) && !isExplicitWebSearch(intakeText));
         const bookingTurns: BookingTurn[] = uiMessages
           .filter((m) => m.role === "user" || m.role === "assistant")
           .map((m) => ({ role: m.role as "user" | "assistant", text: textOf(m) }));
-        const bookingSlots = bookingFollowUp ? deriveBookingSlots(bookingTurns) : null;
+        // Slots are also derived on an explicit web-search turn so a bare
+        // "search on google" can search for the clinic just discussed.
+        const bookingSlots =
+          bookingFollowUp || isExplicitWebSearch(intakeText) ? deriveBookingSlots(bookingTurns) : null;
         const bookingProfile =
           (bookingFollowUp || isAppointmentBookingAsk(intakeText)) && userId && !bookingResume
             ? await withTimeoutFallback(
@@ -1497,8 +1506,18 @@ You are coordinating this emergency from the start, not just answering questions
           (turnRoute === "web-search" || turnRoute === "general");
         const webSearchReady = webSearchTurn && isWebSearchConfigured();
         const webSearchQuery = webSearchTurn ? buildSearchQuery(intakeText) : "";
+        // A bare "search on google" ask names no topic: search for the thing
+        // the conversation is about (the clinic just discussed) instead of
+        // searching for the words "can you search on google".
+        const bareSearchAsk =
+          webSearchTurn &&
+          /^(?:can you\s+|could you\s+|please\s+)?(?:search|google)(?:\s+(?:on\s+)?(?:google|the\s+web|the\s+internet|online))?$/i.test(
+            webSearchQuery.replace(/[?!.]+$/, "").trim(),
+          );
+        const effectiveSearchQuery =
+          bareSearchAsk && bookingSlots?.clinic ? bookingSlots.clinic : webSearchQuery;
         const webSearchBlock = webSearchReady
-          ? `\n\nLIVE WEB SEARCH THIS TURN: Call web_search once with the query below, then answer from the results it returns. Write 2-4 short conversational sentences in your own words, lead with the answer, and name the source naturally (for example "According to the Ministry of Health..."). Say plainly when sources disagree or the results are thin. Never invent facts, numbers, times or phone numbers that are not in the results. Do not print URLs, markdown links or a list of sources: clickable source chips are shown under your message automatically. If the topic touches someone's safety right now, add one line pointing to Police 999 / Ambulance 112 and offer to open the SOS.${explicitWebSearch ? " Do NOT call find_facilities or search_safety_resources on this turn — the user asked for a web search, not nearby places — and do not show place cards. Answer only from the web search results." : ""} Query: "${webSearchQuery.replace(/"/g, "'")}"`
+          ? `\n\nLIVE WEB SEARCH THIS TURN: Call web_search once with the query below, then answer from the results it returns. Write 2-4 short conversational sentences in your own words, lead with the answer, and name the source naturally (for example "According to the Ministry of Health..."). Say plainly when sources disagree or the results are thin. Never invent facts, numbers, times or phone numbers that are not in the results. Do not print URLs, markdown links or a list of sources: clickable source chips are shown under your message automatically. If the topic touches someone's safety right now, add one line pointing to Police 999 / Ambulance 112 and offer to open the SOS.${explicitWebSearch ? " Do NOT call find_facilities or search_safety_resources on this turn — the user asked for a web search, not nearby places — and do not show place cards. Answer only from the web search results." : ""} Query: "${effectiveSearchQuery.replace(/"/g, "'")}"`
           : webSearchTurn
             ? `\n\nLIVE SEARCH IS UNAVAILABLE RIGHT NOW: Do not call any search tool and do not pretend you looked something up. Say in one short sentence that live web search is not available at the moment, then give what you reliably know and tell them to confirm anything time-sensitive (hours, prices, advisories) with the official source or by phone.`
             : "";
@@ -3008,7 +3027,7 @@ You are coordinating this emergency from the start, not just answering questions
                 query: z.string().min(2).max(300).describe("A short, specific search query"),
               }),
               execute: async ({ query }) => {
-                const q = (webSearchQuery || query).trim();
+                const q = (effectiveSearchQuery || query).trim();
                 const found = await executeGoogleSearch(q, { numResults: 5, country: "ug" });
                 if (!found.success) {
                   webSearchOutput = { ok: false };
